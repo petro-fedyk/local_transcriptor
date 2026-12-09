@@ -45,8 +45,10 @@ def now():
 
 
 class JobQueue:
-    def __init__(self, recordings, settings_store, engine, broadcast=lambda event: None, live_state=None):
+    def __init__(self, recordings, settings_store, engine, broadcast=lambda event: None, live_state=None,
+                 governor=None):
         self.recordings = Path(recordings)
+        self._gov = governor
         self.settings_store = settings_store
         self.engine = engine
         self.broadcast = broadcast
@@ -141,6 +143,9 @@ class JobQueue:
                    "model_used": None, "output_files": [], "_path": Path(path) if path else None,
                    "_original_name": original_name, "_cancel": threading.Event(), "_last_event": 0.0,
                    "_resume_from": resume_from, "_cue_start": cue_start}
+            if self._gov is not None:
+                job["stage"] = "У черзі"
+                job["_ticket"] = self._gov.slot.ticket(f"Транскрипція · {original_name}", "whisper")
             self._jobs[job["id"]] = job
             self._pending.append(job["id"])
             self._notify(job, True)
@@ -165,6 +170,9 @@ class JobQueue:
                 if job["status"] == "queued":
                     job["status"] = "cancelled"
                     job["finished_at"] = now()
+                    if self._gov is not None:
+                        self._gov.slot.forget(job.get("_ticket"))
+                        job["stage"] = None
                     self._append_note(job, "Мови не виявлено (лише музика, шум або тиша).")
                     self._append_note(job, "Скасовано користувачем. Частковий результат збережено.")
                 self._notify(job, True)
@@ -208,11 +216,23 @@ class JobQueue:
                     return
                 job = self._jobs[self._pending.pop(0)]
                 if job["status"] == "cancelled":
+                    if self._gov is not None:
+                        self._gov.slot.forget(job.get("_ticket"))
+                    continue
+            if self._gov is not None and not self._acquire_slot(job):
+                continue
+            with self._condition:
+                if job["status"] == "cancelled":
+                    self._release_slot(job)
                     continue
                 job["status"] = "running"
                 job["started_at"] = now()
                 job["_started_mono"] = time.monotonic()
+                if self._gov is not None:
+                    job["stage"] = None
+                    self._gov.job_started(f"Транскрипція · {job['_original_name']}")
                 self._notify(job, True)
+            emergency = None
             try:
                 self._process(job)
                 with self._condition:
@@ -224,17 +244,72 @@ class JobQueue:
                         job["progress"] = 1.0
                         job["eta_s"] = 0
             except Exception as exc:
+                emergency = self._gov.emergency_stop() if self._gov is not None else None
                 with self._condition:
                     job["status"] = "cancelled" if job["_cancel"].is_set() else "error"
-                    job["error"] = str(exc)
-                    self._append_note(job, f"Помилка транскрипції: {exc}")
-                LOG.exception("Помилка файлової транскрипції: %s", exc)
+                    job["error"] = emergency or str(exc)
+                    if emergency:
+                        job["_emergency_stage"] = "Зупинено аварійно"
+                    self._append_note(job, emergency or f"Помилка транскрипції: {exc}")
+                if not emergency:  # the governor already logged the emergency with its resource line
+                    LOG.exception("Помилка файлової транскрипції: %s", exc)
             finally:
                 with self._condition:
                     job["finished_at"] = now()
                     self._last_file_use = time.monotonic()
+                    if self._gov is not None:
+                        job["stage"] = job.pop("_emergency_stage", None)
                     self._notify(job, True)
+                if self._gov is not None:
+                    # After an emergency stop always drop the Whisper model to free RAM/VRAM.
+                    self._release_slot(job, unload=bool(emergency))
                 trim_memory()
+
+    def _set_stage(self, job, reason):
+        with self._condition:
+            job["stage"] = reason
+            self._notify(job, True)
+
+    def _acquire_slot(self, job):
+        peek = getattr(self.engine, "peek", None)
+
+        def admit():
+            settings = self.settings_store.snapshot()
+            job["_settings_at_admission"] = settings
+            loaded = peek is not None and peek(settings.file_model) is not None
+            return self._gov.admission("whisper", job["_ticket"], model=settings.file_model, loaded=loaded)
+
+        return self._gov.slot.acquire(job["_ticket"], job["_cancel"], admit, lambda reason: self._set_stage(job, reason))
+
+    def _release_slot(self, job, unload=False):
+        """Free the slot; drop the Whisper model first unless the next job needs it (GPU-first, one at a time)."""
+        self._gov.job_finished(job.get("error") if job.get("status") == "error" else None)
+        if unload or self._gov.slot.next_kind() != "whisper":
+            self._release_file_model()
+        self._gov.slot.release()
+
+    def _release_file_model(self):
+        if self._file_handle is None:
+            return
+        settings = self.settings_store.snapshot()
+        if self._file_requested == settings.live_model and self._live_busy():
+            return
+        handle, name = self._file_handle, self._file_requested
+        self._file_handle = None
+        self._file_requested = None
+        discard = getattr(self.engine, "discard", None)
+        if discard is not None:
+            discard(name, handle=handle)
+        elif hasattr(self.engine, "unload"):
+            self.engine.unload(name)
+        del handle
+        trim_memory()
+
+    def _checkpoint(self, job, handle):
+        if self._gov is None:
+            return
+        self._gov.set_device("GPU" if getattr(handle, "device", None) == "cuda" else "CPU")
+        self._gov.checkpoint(job["_cancel"])
 
     def _output_paths(self, job):
         folder = self.recordings / job["session_id"]
@@ -244,17 +319,17 @@ class JobQueue:
     def _append_note(self, job, note):
         transcript, _ = self._output_paths(job)
         transcript.parent.mkdir(parents=True, exist_ok=True)
-        with transcript.open("a", encoding="utf-8") as out:
-            out.write(f"\n{note}\n")
         partial = transcript.with_name("transcript_hq.partial.txt")
         if job["kind"] == "session_hq":
             with partial.open("a", encoding="utf-8") as out:
                 out.write(f"\n{note}\n")
                 out.flush()
                 os.fsync(out.fileno())
-            for path in (transcript, partial):
-                if str(path) not in job["output_files"]:
-                    job["output_files"].append(str(path))
+            if str(partial) not in job["output_files"]:
+                job["output_files"].append(str(partial))
+        else:
+            with transcript.open("a", encoding="utf-8") as out:
+                out.write(f"\n{note}\n")
 
     @staticmethod
     def _wav_duration(path):
@@ -319,6 +394,8 @@ class JobQueue:
 
     def _try_return_to_cuda(self, job, state, settings, resume_from):
         """Switch a CPU-fallback job back to a fresh CUDA instance if VRAM is available again."""
+        if getattr(settings, "hq_device", "auto") == "CPU":
+            return False
         self._free_live_model(settings)
         try:
             handle = self.engine.get(settings.file_model, device="cuda")
@@ -470,7 +547,7 @@ class JobQueue:
             os.close(directory_fd)
 
     def _process(self, job):
-        settings = self.settings_store.snapshot()
+        settings = job.pop("_settings_at_admission", None) or self.settings_store.snapshot()
         transcript, srt = self._output_paths(job)
         transcript.parent.mkdir(parents=True, exist_ok=True)
         hq = job["kind"] == "session_hq"
@@ -478,7 +555,14 @@ class JobQueue:
         resume_from = 0.0 if hq else float(job.get("_resume_from") or 0.0)
         resuming = not hq and job.get("_resume_from") is not None
         header = f"Файл: {job['_original_name']}\nПочаток обробки: {job['started_at']}\n"
-        if resuming:
+        if hq:
+            # A previous completed HQ transcript must not masquerade as the
+            # result of this in-progress rerun.
+            transcript.unlink(missing_ok=True)
+            srt.unlink(missing_ok=True)
+            partial.write_text(header, encoding="utf-8")
+            job["output_files"] = [str(partial)]
+        elif resuming:
             # Keep everything already transcribed (including the old error note) and append after it.
             with transcript.open("a", encoding="utf-8") as out:
                 out.write(f"\nПродовжено з {stamp(resume_from)} ({job['started_at']})\n")
@@ -487,10 +571,9 @@ class JobQueue:
         else:
             transcript.write_text(header, encoding="utf-8")
             srt.write_text("", encoding="utf-8")
-        job["output_files"] = [str(transcript), str(srt)] + ([str(partial)] if partial else [])
+        if not hq:
+            job["output_files"] = [str(transcript), str(srt)]
         job["_fallback_notes"] = []
-        if partial:
-            partial.write_text(header, encoding="utf-8")
         records = []
         line_count = int(job.get("_cue_start") or 0) if resuming else 0
         new_lines = 0
@@ -499,16 +582,25 @@ class JobQueue:
             if job["_cancel"].is_set():
                 return
             self._free_live_model(settings)
-            state = {"handle": self.engine.get(settings.file_model)}
+            default_threads = getattr(self.engine, "cpu_threads", None)
+            if self._gov is not None and default_threads is not None:
+                # Thread count is fixed at load time; the cgroup quota stays the hard cap.
+                self.engine.cpu_threads = self._gov.suggested_threads(use_override=False)
+            try:
+                hq_device = getattr(settings, "hq_device", "auto")
+                device = {"GPU": "cuda", "CPU": "cpu"}.get(hq_device)
+                state = {"handle": self.engine.get(settings.file_model) if device is None
+                         else self.engine.get(settings.file_model, device=device)}
+            finally:
+                if default_threads is not None:
+                    self.engine.cpu_threads = default_threads
             self._file_handle = state["handle"]
             self._file_requested = settings.file_model
             job["model_used"] = state["handle"].name
             device_info = f"Модель: {state['handle'].name}\nПристрій: {state['handle'].device}\n\n"
             header += device_info
-            with transcript.open("a", encoding="utf-8") as out:
+            with (partial if hq else transcript).open("a", encoding="utf-8") as out:
                 out.write(device_info)
-            if partial:
-                partial.write_text(header, encoding="utf-8")
             self._notify(job)
             if not hq:
                 sources = [(None, job["_path"])]
@@ -543,6 +635,8 @@ class JobQueue:
                                 else:
                                     self._write_cue(subtitles, line_count, start, end, content)
                             self._update_progress(job, positions, durations)
+                            # Safe point after the segment is on disk: GPU pacing or the emergency stop.
+                            self._checkpoint(job, state["handle"])
                 finally:
                     self._close_iterator(iterator)
                 if not job["_cancel"].is_set():
@@ -550,12 +644,11 @@ class JobQueue:
                     self._update_progress(job, positions, durations)
             completed = not job["_cancel"].is_set()
         finally:
-            if hq:
+            if hq and completed:
                 self._finish_hq(job, records, header, settings.echo_dedupe)
-                if completed:
-                    partial.unlink(missing_ok=True)
-                    job["output_files"] = [str(transcript), str(srt)]
-            else:
+                partial.unlink(missing_ok=True)
+                job["output_files"] = [str(transcript), str(srt)]
+            elif not hq:
                 with transcript.open("a", encoding="utf-8") as out:
                     if not new_lines and not resuming:
                         out.write("Мови не виявлено (лише музика, шум або тиша).\n")

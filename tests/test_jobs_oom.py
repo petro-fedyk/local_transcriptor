@@ -180,9 +180,9 @@ def test_hq_error_preserves_partial_and_final_text(tmp_path):
         wait_done(queue, "error")
     finally:
         queue.shutdown(2)
-    for name in ("transcript_hq.partial.txt", "transcript_hq.txt"):
-        text = (folder / name).read_text()
-        assert "Текст перед помилкою" in text and "тестова помилка декодування" in text
+    text = (folder / "transcript_hq.partial.txt").read_text()
+    assert "Текст перед помилкою" in text and "тестова помилка декодування" in text
+    assert not (folder / "transcript_hq.txt").exists()
 
 
 def test_hq_cancel_preserves_durable_partial(tmp_path):
@@ -211,9 +211,9 @@ def test_hq_cancel_preserves_durable_partial(tmp_path):
     finally:
         engine.release.set()
         queue.shutdown(2)
-    for name in ("transcript_hq.partial.txt", "transcript_hq.txt"):
-        text = (folder / name).read_text()
-        assert "Збережений фрагмент" in text and "Скасовано" in text
+    text = (folder / "transcript_hq.partial.txt").read_text()
+    assert "Збережений фрагмент" in text and "Скасовано" in text
+    assert not (folder / "transcript_hq.txt").exists()
 
 
 @pytest.mark.parametrize("hq", [False, True])
@@ -261,9 +261,9 @@ def test_queued_hq_cancel_creates_partial_and_final_note(tmp_path):
         assert engine.entered.wait(1)
         job = queue.enqueue_session_hq("meeting_1")
         assert queue.cancel(job["id"])["status"] == "cancelled"
-        for name in ("transcript_hq.partial.txt", "transcript_hq.txt"):
-            text = (folder / name).read_text()
-            assert "Скасовано" in text and "Мови не виявлено" in text
+        text = (folder / "transcript_hq.partial.txt").read_text()
+        assert "Скасовано" in text and "Мови не виявлено" in text
+        assert not (folder / "transcript_hq.txt").exists()
     finally:
         engine.release.set()
         queue.shutdown(2)

@@ -13,15 +13,24 @@ import time
 LOG = logging.getLogger(__name__)
 
 
-def _reserve_mb() -> int:
+def _reserve_mb(default_mb: int) -> int:
+    override = os.environ.get("VTS_VRAM_RESERVE_MB")
+    if override is None:
+        return default_mb
     try:
-        return max(0, int(os.environ.get("VTS_VRAM_RESERVE_MB", "900")))
+        return max(0, int(override))
     except ValueError:
-        LOG.warning("Некоректне значення VTS_VRAM_RESERVE_MB; використовую 900 МіБ.")
-        return 900
+        LOG.warning("Некоректне значення VTS_VRAM_RESERVE_MB; використовую %s МіБ.", default_mb)
+        return default_mb
 
 
-DESKTOP_RESERVE_MB = _reserve_mb()
+def required_free_vram_mb(total_mb: int) -> int:
+    """Reserve at least 20% of total VRAM, rounded up to a whole MiB."""
+    minimum_mb = (total_mb + 4) // 5
+    return max(minimum_mb, _reserve_mb(minimum_mb))
+
+
+DESKTOP_RESERVE_MB = _reserve_mb(900)
 _gpu_lock = threading.Lock()
 _gpu_cached_at = 0.0
 _gpu_cached_value = None

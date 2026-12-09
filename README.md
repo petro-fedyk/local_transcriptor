@@ -17,7 +17,7 @@ Local Transcriptor records system audio and microphone input on Ubuntu with Pipe
 - Ubuntu 24.04 with PipeWire and a user systemd session.
 - Python 3.10 or newer (tested with 3.12), `parec`, `pactl`, and `curl`.
 - An NVIDIA GPU is optional. The tested machine uses an RTX 2050 with 4 GB VRAM; CPU processing is supported but slower.
-- Disk space for Whisper `large-v3-turbo`, Whisper `large-v3`, the approximately 2.5 GB Gemma 3 4B GGUF, and the local llama.cpp server. Keep additional space for recordings and the Python environment.
+- Disk space for Whisper `large-v3-turbo`, Whisper `large-v3`, the approximately 7.3 GB MamayLM 12B GGUF (a Ukrainian fine-tune of Gemma 3), and the local llama.cpp server. Keep additional space for recordings and the Python environment.
 
 ## Installation
 
@@ -86,7 +86,7 @@ Summary jobs are resumed from the web interface; `vts resume` applies to audio t
 
 ## Meeting summary
 
-The summary page accepts a live or high-quality transcript, SRT subtitles, or plain text. Before summarizing, it removes overlapping microphone/system duplicates; it does not remove filler words. The local Gemma 3 4B model then takes notes in chunks and reduces those notes into a Markdown meeting summary with topics, decisions, tasks, and open questions. Progress is visible, and completed chunk notes allow an interrupted summary to resume.
+The summary page accepts a live or high-quality transcript, SRT subtitles, or plain text. Before summarizing, it removes overlapping microphone/system duplicates; it does not remove filler words. The local MamayLM 12B model then takes notes in chunks and reduces those notes into a Markdown meeting summary with topics, decisions, tasks, and open questions. Progress is visible, and completed chunk notes allow an interrupted summary to resume.
 
 Whisper and the LLM do not run on the GPU at the same time. A summary waits for active recording or Whisper jobs, unloads Whisper, and may fall back to partial GPU or CPU use based on available VRAM. If recording or transcription needs the GPU, the summary releases its llama-server process and waits before continuing.
 

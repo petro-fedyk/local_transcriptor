@@ -4,16 +4,41 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101418">
 <title>Локальна транскрипція</title>
 <style>
-:root{color-scheme:dark;--bg:#101418;--panel:#1b2229;--line:#34414b;--muted:#9eafbd;--text:#eef4f8;--green:#77e4a9;--blue:#75ccfa}*{box-sizing:border-box}body{max-width:1180px;margin:auto;padding:24px;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}h1{font-size:1.7rem;margin:0}h2{font-size:1.15rem;margin:0 0 12px}p{margin:8px 0}.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.pills{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.pill{padding:5px 10px;border-radius:20px;border:1px solid var(--line);background:#18252e;font-size:.88rem}.good{color:var(--green)}.warn{color:#ffce7a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}label.field{display:flex;flex-direction:column;gap:5px}.check{display:flex;align-items:center;gap:7px}button,select,input,textarea,a.download{font:inherit}button,select,textarea,a.download{color:var(--text);background:#26343f;border:1px solid #4a5a66;border-radius:7px;padding:8px 12px}button,a.download{cursor:pointer;text-decoration:none}button:hover,a.download:hover{border-color:#8ca0af}button:disabled{opacity:.5;cursor:wait}.primary{background:#087744;border-color:#1bac69}.danger{background:#743236;border-color:#ba5c62}select,textarea{width:100%}textarea{min-height:75px;resize:vertical}input[type=checkbox]{accent-color:#33bf83}input[type=number]{width:90px;background:#26343f;color:var(--text);border:1px solid #4a5a66;border-radius:5px;padding:6px}.hint{font-size:.9rem;color:var(--muted)}#chat{height:60vh;min-height:260px;resize:vertical;overflow:auto;white-space:pre-wrap;background:#10181e;border:1px solid var(--line);border-radius:8px;padding:12px}.chat-wrap{position:relative}#newLines{position:absolute;right:14px;bottom:14px}#chatPanel.expanded{position:fixed;inset:12px;z-index:5;margin:0;display:flex;flex-direction:column}#chatPanel.expanded #chat{height:auto;min-height:0;flex:1;resize:none}.entry{margin-bottom:10px}.time{color:var(--muted);font-variant-numeric:tabular-nums}.system{color:var(--blue)}.mic{color:#d4a7ff}progress{width:100%;height:17px;accent-color:#35bf85}.job{border-top:1px solid var(--line);padding:12px 0}.session{border-top:1px solid var(--line);padding:16px 0}.session:first-child,.job:first-child{border:0}.file{display:grid;grid-template-columns:170px minmax(0,1fr) auto;align-items:center;gap:12px;margin:9px 0}audio{width:100%;height:34px}#notice,#cudaHint{white-space:pre-wrap}#notice:empty,#cudaHint:empty{display:none}#cudaHint{color:#ffce7a;border-left:3px solid #d8a34b;padding:8px 12px;background:#302719}#notice{color:#ffce7a}#overlay{position:fixed;inset:0;background:#080d12e8;display:grid;place-items:center;padding:20px;z-index:10}#overlay[hidden]{display:none}.modal{max-width:510px;text-align:center;padding:30px;border:1px solid #526575;border-radius:15px;background:#1b2630}button.small{padding:5px 9px;font-size:.9rem}@media(max-width:720px){body{padding:14px}.panel{padding:14px}.grid{grid-template-columns:1fr}.file{grid-template-columns:1fr;gap:5px}.row>*{max-width:100%}.pills{gap:5px}}
+:root{color-scheme:dark;--bg:#101418;--panel:#1b2229;--line:#34414b;--muted:#9eafbd;--text:#eef4f8;--green:#77e4a9;--blue:#75ccfa}*{box-sizing:border-box}body{max-width:1180px;margin:auto;padding:24px;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}h1{font-size:1.7rem;margin:0}h2{font-size:1.15rem;margin:0 0 12px}p{margin:8px 0}.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.pills{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.pill{padding:5px 10px;border-radius:20px;border:1px solid var(--line);background:#18252e;font-size:.88rem}.good{color:var(--green)}.warn{color:#ffce7a}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}label.field{display:flex;flex-direction:column;gap:5px}.check{display:flex;align-items:center;gap:7px}button,select,input,textarea,a.download{font:inherit}button,select,textarea,a.download{color:var(--text);background:#26343f;border:1px solid #4a5a66;border-radius:7px;padding:8px 12px}button,a.download{cursor:pointer;text-decoration:none}button:hover,a.download:hover{border-color:#8ca0af}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#087744;border-color:#1bac69}.danger{background:#743236;border-color:#ba5c62}select,textarea{width:100%}textarea{min-height:75px;resize:vertical}input[type=checkbox]{accent-color:#33bf83}input[type=number]{width:90px;background:#26343f;color:var(--text);border:1px solid #4a5a66;border-radius:5px;padding:6px}.hint{font-size:.9rem;color:var(--muted)}#chat{height:60vh;min-height:260px;resize:vertical;overflow:auto;white-space:pre-wrap;background:#10181e;border:1px solid var(--line);border-radius:8px;padding:12px}.chat-wrap{position:relative}#newLines{position:absolute;right:14px;bottom:14px}#chatPanel.expanded{position:fixed;inset:12px;z-index:5;margin:0;display:flex;flex-direction:column}#chatPanel.expanded #chat{height:auto;min-height:0;flex:1;resize:none}.entry{margin-bottom:10px}.time{color:var(--muted);font-variant-numeric:tabular-nums}.system{color:var(--blue)}.mic{color:#d4a7ff}progress{width:100%;height:17px;accent-color:#35bf85}.job{border-top:1px solid var(--line);padding:12px 0}.session{border-top:1px solid var(--line);padding:16px 0}.session:first-child,.job:first-child{border:0}.file{display:grid;grid-template-columns:170px minmax(0,1fr) auto;align-items:center;gap:12px;margin:9px 0}audio{width:100%;height:34px}#notice,#cudaHint{white-space:pre-wrap}#notice:empty,#cudaHint:empty{display:none}#cudaHint{color:#ffce7a;border-left:3px solid #d8a34b;padding:8px 12px;background:#302719}#notice{color:#ffce7a}#overlay{position:fixed;inset:0;background:#080d12e8;display:grid;place-items:center;padding:20px;z-index:10}#overlay[hidden]{display:none}.modal{max-width:510px;text-align:center;padding:30px;border:1px solid #526575;border-radius:15px;background:#1b2630}button.small{padding:5px 9px;font-size:.9rem}@media(max-width:720px){body{padding:14px}.panel{padding:14px}.grid{grid-template-columns:1fr}.file{grid-template-columns:1fr;gap:5px}.row>*{max-width:100%}.pills{gap:5px}}
+.processing-controls{margin-top:14px}#powerWarning{border-left:3px solid #d8a34b;padding:8px 12px;background:#302719;color:#ffce7a}#powerWarning p{margin-top:0}.recorder{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.recording-mark{white-space:nowrap}.record-dot{color:#e64b55}.recorder-sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}.level-source{min-width:0}.level-source canvas{display:block;width:100%;height:64px;margin-top:6px;background:var(--bg);border-radius:6px}.record-note{margin:0;color:var(--muted)}[hidden]{display:none!important}@media(max-width:720px){.recorder-sources{grid-template-columns:1fr}}
+.settings-dialog{width:min(920px,calc(100% - 24px));max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:18px}.settings-dialog::backdrop{background:#080d12cc}.settings-dialog h2{margin-top:18px}.setting-field{display:flex;flex-direction:column;gap:3px;min-width:0}.setting-field input,.setting-field select{width:100%}.setting-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.settings-error{color:#ffce7a;white-space:pre-wrap}.settings-live{border:1px solid var(--line);border-radius:8px;padding:10px;margin:12px 0}@media(max-width:720px){.setting-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header><div class="row spread"><h1>Локальна транскрипція</h1><div class="row"><a href="/summary" class="download primary">Зробити підсумок</a><button id="shutdown" class="danger" type="button">Вимкнути сервер</button></div></div><p class="muted">Звук і текст залишаються на цьому комп’ютері.</p><div class="pills"><span id="serverPill" class="pill">Сервер: підключення…</span><span id="modelPill" class="pill">Модель: завантаження…</span><span id="powerPill" class="pill">Живлення: невідомо</span><span id="sleepPill" class="pill" hidden></span><span id="idlePill" class="pill">Автовимкнення: —</span></div><p id="cudaHint" role="status"></p><p id="notice" role="status"></p></header>
-<section class="panel"><h2>Запис наживо</h2><div class="row"><button id="start" class="primary" type="button">● Почати запис</button><button id="stop" class="danger" type="button" disabled>■ Зупинити запис</button><label class="check"><input id="systemEnabled" type="checkbox" checked>Системний звук</label><label class="check"><input id="micEnabled" type="checkbox">Мікрофон</label><span id="sessionState" class="muted">Запис зупинено</span></div>
+<header><div class="row spread"><h1>Локальна транскрипція</h1><div class="row"><a href="/summary" class="download primary">Зробити підсумок</a><button id="openServerSettings" type="button">⚙ Налаштування сервера</button><button id="shutdown" class="danger" type="button">Вимкнути сервер</button></div></div><p class="muted">Звук і текст залишаються на цьому комп’ютері.</p><div class="pills"><span id="serverPill" class="pill">Сервер: підключення…</span><span id="modelPill" class="pill">Модель: завантаження…</span><span id="powerPill" class="pill">Живлення: невідомо</span><span id="sleepPill" class="pill" hidden></span><span id="idlePill" class="pill">Автовимкнення: —</span><span id="resourcePill" class="pill" hidden></span></div><p id="cudaHint" role="status"></p><p id="notice" role="status"></p><button id="enableProcessing" class="small primary" type="button" hidden>Увімкнути обробку</button><div id="powerWarning" hidden><p role="status">Живлення від батареї / режим енергозбереження. Рекомендуємо лише запис аудіо; обробку (транскрипцію, підсумки) запускайте від розетки.</p><button id="disableProcessing" class="small" type="button" hidden>Вимкнути обробку</button></div></header>
+<dialog id="serverSettings" class="settings-dialog" aria-labelledby="serverSettingsTitle"><div class="row spread"><h2 id="serverSettingsTitle">Налаштування сервера</h2><button id="closeServerSettings" type="button" aria-label="Закрити">Закрити</button></div>
+<p class="hint">Зміни пристрою й потоків застосуються до наступної задачі. Ліміти та аварійні пороги діють одразу.</p>
+<div id="settingsLive" class="settings-live hint">Поточне навантаження завантажується…</div>
+<h2>Ліміти ресурсів</h2><div class="setting-grid">
+<label class="setting-field">Стеля CPU, % <input id="cpuCeilingPct" type="number" min="30" max="95"><span class="hint">Типово 80%. Загальна межа навантаження CPU.</span></label>
+<label class="setting-field">Стеля GPU, % <input id="gpuCeilingPct" type="number" min="30" max="95"><span class="hint">Типово 80%. Вище межі робота GPU сповільнюється.</span></label>
+<label class="setting-field">CPU для режиму GPU, % <input id="cpuShareGpuPct" type="number" min="10" max="100"><span class="hint">Типово 35%. Межа CPU, коли обчислення на GPU.</span></label>
+<label class="setting-field">CPU для HYBRID, % <input id="cpuShareHybridPct" type="number" min="10" max="100"><span class="hint">Типово 70%. Межа CPU для змішаного режиму.</span></label>
+<label class="setting-field">CPU для режиму CPU, % <input id="cpuShareCpuPct" type="number" min="10" max="100"><span class="hint">Типово 50%. Межа CPU, коли обчислення на CPU.</span></label>
+</div><h2>Аварійна зупинка</h2><div class="setting-grid">
+<label class="setting-field">Поріг CPU, % <input id="emergencyCpuPct" type="number" min="50" max="100"><span class="hint">Типово 90%. 100% вимикає поріг CPU.</span></label>
+<label class="setting-field">Поріг GPU, % <input id="emergencyGpuPct" type="number" min="50" max="100"><span class="hint">Типово 90%. 100% вимикає поріг GPU.</span></label>
+<label class="setting-field">Поріг RAM, % <input id="emergencyRamPct" type="number" min="50" max="100"><span class="hint">Типово 90%. 100% вимикає поріг RAM.</span></label>
+<label class="setting-field">Послідовних вимірів <input id="emergencySamples" type="number" min="1" max="30"><span class="hint">Типово 2. CPU/RAM вимірюються кожні ~2 с, GPU — кожні ~5 с.</span></label>
+</div><h2>Пристрої</h2><div class="setting-grid">
+<label class="setting-field">Пристрій підсумків <select id="summaryDevice"><option value="auto">Автоматично</option><option value="GPU">GPU</option><option value="HYBRID">HYBRID</option><option value="CPU">CPU</option></select><span class="hint">Типово автоматично. GPU/HYBRID використовують llama -fit за доступною VRAM.</span></label>
+<label class="setting-field">Пристрій якісної транскрипції <select id="hqDevice"><option value="auto">Автоматично</option><option value="GPU">GPU</option><option value="CPU">CPU</option></select><span class="hint">Типово автоматично, з урахуванням доступної VRAM.</span></label>
+<label class="setting-field">Потоки llama <input id="llmThreads" type="number" min="0"><span class="hint">Типово 0 — автоматично за режимом пристрою.</span></label>
+</div><h2>Паралельна робота</h2><label class="check"><input id="summaryDuringLive" type="checkbox">Запускати підсумок паралельно з live-транскрипцією</label><p class="hint">Типово вимкнено. На GPU з 4 ГБ паралельна робота може спричинити конкуренцію за VRAM.</p>
+<p id="serverSettingsError" class="settings-error" role="alert"></p><div class="row spread"><button id="resetServerSettings" type="button">Скинути до типових</button><button id="saveServerSettings" class="primary" type="button">Зберегти</button></div></dialog>
+<section class="panel"><h2>Запис аудіо</h2><div class="row"><button id="record" class="primary" type="button">● Записати аудіо</button><button id="start" class="primary" type="button" disabled>● Почати запис</button><button id="stop" class="danger" type="button" disabled>■ Зупинити запис</button><label class="check"><input id="systemEnabled" type="checkbox" checked>Системний звук</label><label class="check"><input id="micEnabled" type="checkbox">Мікрофон</label><span id="sessionState" class="muted">Запис зупинено</span></div>
+<p class="hint">«Записати аудіо» зберігає лише WAV, без обробки. «Почати запис» також транскрибує наживо.</p>
+<div class="row processing-controls"><span id="processingState" class="muted" role="status">Обробка: перевірка…</span><button id="processing" type="button" disabled>Увімкнути обробку</button></div>
+<div id="recorder" class="recorder" hidden><div class="row spread"><span class="recording-mark"><span id="recordDot" class="record-dot" aria-hidden="true">●</span> Запис</span><span id="recordElapsed" class="time" role="timer" aria-label="Тривалість запису">0:00:00</span></div><div class="recorder-sources"><div id="systemLevel" class="level-source" hidden><div class="row spread"><strong class="system">Система</strong><span id="systemSilence" class="hint" role="status" hidden>немає сигналу</span></div><canvas id="systemPeaks" class="system" width="600" height="64" role="img" aria-label="Рівень системного звуку за останні 15 секунд"></canvas></div><div id="micLevel" class="level-source" hidden><div class="row spread"><strong class="mic">Мікрофон</strong><span id="micSilence" class="hint" role="status" hidden>немає сигналу</span></div><canvas id="micPeaks" class="mic" width="600" height="64" role="img" aria-label="Рівень мікрофона за останні 15 секунд"></canvas></div></div></div>
 <div class="grid"><label class="field">Джерело системного звуку<select id="systemSource"><option value="default">Типовий вихід</option></select></label><label class="field">Джерело мікрофона<select id="micSource"><option value="default">Типовий мікрофон</option></select></label><label class="field">Мова<select id="language"><option value="auto">Автовизначення</option><option value="uk" selected>Українська</option><option value="en">Англійська</option></select></label><label class="field">Live-модель<select id="liveModel"><option value="large-v3-turbo">large-v3-turbo</option><option value="large-v3">large-v3</option></select></label></div>
 <div class="row" style="margin-top:12px"><button id="refreshSources" class="small" type="button">Оновити джерела</button><label class="check"><input id="echoDedupe" type="checkbox" checked>Прибирати ехо мікрофона</label><label class="check"><input id="autoHq" type="checkbox">Автоматично робити якісну транскрипцію після зупинки</label></div><label class="field" style="margin-top:12px">Словник: імена, терміни<textarea id="glossary" maxlength="500" placeholder="Імена учасників, назви проєктів, спеціальні терміни"></textarea></label><div class="row" style="margin-top:10px"><label>Автовимкнення через <input id="idleMinutes" type="number" min="0" max="240" value="15"> хв без роботи (0 — вимкнено)</label></div><p class="hint">Для кращої якості явно виберіть мову й користуйтеся навушниками. Зміна live-моделі застосовується до наступної сесії.</p></section>
-<section id="chatPanel" class="panel"><div class="row spread"><h2>Поточна транскрипція</h2><div class="row"><span id="backlog" class="warn"></span><button id="copy" type="button">Копіювати текст</button><button id="chatExpand" type="button">Розгорнути</button></div></div><div class="chat-wrap"><div id="chat" aria-live="polite"></div><button id="newLines" class="small" type="button" hidden>↓ Нові рядки (0)</button></div></section>
-<section class="panel"><h2>Транскрибувати файл</h2><div class="row"><input id="file" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.ogg,.oga,.opus,.flac,.webm,.aac,.wma,.mkv,.mov"><button id="upload" class="primary" type="button">Завантажити й транскрибувати</button><label>Модель файлів <select id="fileModel"><option value="large-v3">large-v3</option><option value="large-v3-turbo">large-v3-turbo</option></select></label></div><p class="hint">До 2 ГіБ. Файлові задачі можуть працювати паралельно із записом наживо.</p><progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uploadState" class="muted"></p><div id="jobs"></div></section>
+<section id="chatPanel" class="panel"><p id="recordNote" class="record-note" hidden>Режим «Лише запис»: зберігається тільки звук, без транскрипції наживо. Пізніше запустіть її кнопкою «Якісна транскрипція» у збереженій сесії.</p><div id="transcriptHeading" class="row spread"><h2>Поточна транскрипція</h2><div class="row"><span id="backlog" class="warn"></span><button id="copy" type="button">Копіювати текст</button><button id="chatExpand" type="button">Розгорнути</button></div></div><div id="transcriptBody" class="chat-wrap"><div id="chat" aria-live="polite"></div><button id="newLines" class="small" type="button" hidden>↓ Нові рядки (0)</button></div></section>
+<section class="panel"><h2>Транскрибувати файл</h2><div class="row"><input id="file" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.ogg,.oga,.opus,.flac,.webm,.aac,.wma,.mkv,.mov"><button id="upload" class="primary" type="button" data-processing disabled>Завантажити й транскрибувати</button><label>Модель файлів <select id="fileModel"><option value="large-v3">large-v3</option><option value="large-v3-turbo">large-v3-turbo</option></select></label></div><p class="hint">До 2 ГіБ. Файлові задачі можуть працювати паралельно із записом наживо.</p><progress id="uploadProgress" max="100" value="0" hidden></progress><p id="uploadState" class="muted"></p><div id="jobs"></div></section>
 <section class="panel"><div class="row spread"><h2>Збережені сесії</h2><button id="refreshSessions" type="button">Оновити список</button></div><div id="sessions"><p class="muted">Завантаження…</p></div></section>
 <div id="overlay" hidden><div class="modal"><h2 id="overlayTitle">Сервер вимкнено</h2><p id="overlayReason" class="muted"></p><button id="wake" class="primary" type="button">Увімкнути сервер</button><p id="wakeState" class="muted"></p></div></div>
 <script>
@@ -22,48 +47,212 @@
 const $ = id => document.getElementById(id);
 const node = (tag, text, cls) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = String(text); if (cls) el.className = cls; return el; };
 let socket, retries = 0, retryTimer, shutdownReceived = false, session = {}, settings = {}, countdown = null, statusAt = 0;
+let processing = {}, power = {}, processingPending = false, processingConflict = false, startPending = false, statusLoaded = false, recorderSessionId = null, recordingStartedAt = 0;
+// 300 × 50 ms = 15 seconds. Reuse bounded buffers and the two existing canvases.
+const peakHistory = 300;
+const meters = Object.fromEntries(['system','mic'].map(source => [source, {
+  canvas:$(source + 'Peaks'), row:$(source + 'Level'), silence:$(source + 'Silence'),
+  peaks:new Float32Array(peakHistory), next:0, count:0, silentWindows:0, active:false
+}]));
 const jobs = new Map();
 function notice(text) { $('notice').textContent = text || ''; }
 function errorText(data, fallback) { const detail = data && (data.detail || data.error); return typeof detail === 'string' ? detail : fallback; }
 async function api(path, options = {}) { const response = await fetch(path, options); let data = {}; try { data = await response.json(); } catch {} if (!response.ok) { const e = new Error(errorText(data, `Помилка сервера (${response.status})`)); e.status = response.status; throw e; } return data; }
 const post = (path, data) => api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data || {})});
 function time(value) { const seconds = Math.max(0, Math.floor(Number(value) || 0)); return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`; }
+const processingHint = 'Обробку вимкнено. Натисніть «Увімкнути обробку».';
+function processingButton(button, busy = button.dataset.busy === 'true') {
+  button.dataset.processing = '';
+  button.dataset.busy = String(busy);
+  button.disabled = !processing.enabled || processingPending || busy;
+  button.title = !processing.enabled ? processingHint : processingPending ? 'Зміна стану обробки…' : '';
+}
+function modeControls() {
+  const locked = !!(session.active || session.finishing || startPending);
+  // Record-only never depends on processing or model/settings availability.
+  $('record').disabled = locked;
+  $('start').disabled = !statusLoaded || locked || !processing.enabled || processingPending;
+  $('start').title = !processing.enabled ? processingHint : '';
+  for (const button of document.querySelectorAll('[data-processing]')) processingButton(button);
+  $('processingState').textContent = processingPending ? 'Обробка: зміна стану…' : !statusLoaded ? 'Обробка: перевірка…' : `Обробка: ${processing.enabled ? 'увімкнена' : 'вимкнена'}${processing.auto ? ' (автоматично)' : ''}`;
+  $('processing').textContent = processing.enabled ? 'Вимкнути обробку' : 'Увімкнути обробку';
+  $('processing').disabled = !statusLoaded || processingPending;
+  $('powerWarning').hidden = !power.low_power;
+  $('disableProcessing').hidden = !processing.enabled;
+  $('disableProcessing').disabled = processingPending;
+  $('enableProcessing').hidden = !processingConflict;
+  $('enableProcessing').disabled = processingPending;
+}
+async function processingError(error) {
+  notice(error.message);
+  if (error.status === 409) {
+    processingConflict = true;
+    await refreshStatus();
+    modeControls();
+  }
+}
+async function setProcessing(enabled) {
+  if (processingPending) return;
+  processingPending = true;
+  modeControls();
+  try {
+    // Check the current mode even if it changed since the last status poll.
+    statusView(await api('/api/status'));
+    if (enabled && !processing.enabled && power.low_power && !confirm('Живлення від батареї / режим енергозбереження. Обробка споживає багато енергії. Увімкнути обробку?')) return;
+    await post('/api/processing', {enabled});
+    statusView(await api('/api/status'));
+    processingConflict = false;
+    notice('');
+  } catch (e) { notice(e.message); await refreshStatus(); }
+  finally { processingPending = false; modeControls(); }
+}
+async function runProcessingJob(button, path, onSuccess) {
+  if (button.disabled) return;
+  processingButton(button, true);
+  try { const data = await post(path); onSuccess(data.job || data); }
+  catch (e) { await processingError(e); }
+  finally { processingButton(button, false); }
+}
+function recorderView() {
+  const changed = recorderSessionId !== session.id;
+  if (changed) {
+    recorderSessionId = session.id;
+    recordingStartedAt = Date.parse(session.started_at) || Date.now();
+    $('recordElapsed').textContent = time((Date.now() - recordingStartedAt) / 1000);
+  }
+  $('recorder').hidden = !session.active;
+  for (const [source, meter] of Object.entries(meters)) {
+    const active = !!(session.active && session.sources?.[source]);
+    if (changed || active !== meter.active) {
+      meter.next = meter.count = meter.silentWindows = 0;
+      meter.canvas.hidden = true;
+      meter.silence.hidden = true;
+    }
+    meter.active = active;
+    meter.row.hidden = !active;
+  }
+  const recordOnly = session.mode === 'record';
+  $('recordNote').hidden = !recordOnly;
+  $('transcriptHeading').hidden = $('transcriptBody').hidden = recordOnly;
+  if (recordOnly) {
+    $('chatPanel').classList.remove('expanded');
+    $('chatExpand').textContent = 'Розгорнути';
+  }
+}
+function drawMeter(meter) {
+  if (document.hidden || !meter.active || !meter.count) return;
+  const canvas = meter.canvas, ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  canvas.hidden = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = getComputedStyle(canvas).color;
+  const step = canvas.width / peakHistory;
+  for (let i = 0; i < meter.count; i++) {
+    const peak = meter.peaks[(meter.next - meter.count + i + peakHistory) % peakHistory];
+    // Dictaphone-style dB scale: -60 dBFS is the floor, so quiet speech is still clearly visible.
+    const db = peak > 0 ? Math.min(1, Math.max(0, (20 * Math.log10(peak) + 60) / 60)) : 0;
+    const height = Math.max(1, db * (canvas.height - 4));
+    ctx.fillRect((peakHistory - meter.count + i) * step, (canvas.height - height) / 2, step - 1, height);
+  }
+  meter.silence.hidden = meter.silentWindows <= 100;
+}
+function level(event) {
+  const meter = meters[event.source];
+  if (!session.active || event.session_id !== session.id || !meter?.active || !Array.isArray(event.peaks)) return;
+  // Append one captured block at a time; no interpolation or per-frame work.
+  for (const peak of event.peaks.slice(0, 10)) {
+    if (!Number.isFinite(peak) || peak < 0 || peak > 1) continue;
+    meter.peaks[meter.next] = peak;
+    meter.next = (meter.next + 1) % peakHistory;
+    meter.count = Math.min(peakHistory, meter.count + 1);
+    meter.silentWindows = peak < 0.01 ? Math.min(101, meter.silentWindows + 1) : 0;
+  }
+  drawMeter(meter);
+}
+function renderRecordingClock() {
+  if (document.hidden || !session.active) return;
+  $('recordElapsed').textContent = time((Date.now() - recordingStartedAt) / 1000);
+  $('recordDot').style.opacity = Math.floor(Date.now() / 1000) % 2 ? '0.45' : '1';
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshStatus();
+});
 function statusView(value) {
   if (!value.server) { refreshStatus(); return; }
   $('serverPill').textContent = `Сервер: працює · порт ${value.server.port}`;
   $('serverPill').className = 'pill good';
   session = value.session || {};
+  statusLoaded = true;
+  processing = value.processing || {};
+  power = value.power || {};
+  if (processing.enabled) processingConflict = false;
   const sleepGuard = value.sleep_guard || {}, working = !!(session.active || session.finishing || value.jobs?.queued || value.jobs?.running || value.summary_jobs?.queued || value.summary_jobs?.running);
   $('sleepPill').hidden = !(sleepGuard.active || (working && sleepGuard.error));
   if (!$('sleepPill').hidden) { $('sleepPill').textContent = sleepGuard.active ? 'Сон заблоковано' : 'Сон не заблоковано'; $('sleepPill').className = `pill ${sleepGuard.active ? 'good' : 'warn'}`; $('sleepPill').title = sleepGuard.error || ''; }
-  $('start').disabled = !!(session.active || session.finishing);
+  modeControls();
+  recorderView();
   $('stop').disabled = !session.active;
-  $('sessionState').textContent = session.finishing ? 'Завершення транскрипції…' : session.active ? `● Запис: ${session.id}` : 'Запис зупинено';
+  $('sessionState').textContent = session.finishing ? (session.mode === 'record' ? 'Завершення запису…' : 'Завершення транскрипції…') : session.active ? (session.mode === 'record' ? 'Лише запис' : 'Запис із транскрипцією') : 'Запис зупинено';
   if (session.active || session.finishing) { $('systemEnabled').checked = !!session.sources?.system; $('micEnabled').checked = !!session.sources?.mic; }
   backlogView(session.backlog || 0);
   const models = value.models || {}, entries = Object.entries(models).filter(([key, val]) => key !== 'cuda_hint' && val && typeof val === 'object');
   const preferred = entries.find(([key]) => key === (settings.live_model || 'large-v3-turbo')) || entries[0];
   if (preferred) { const [name, model] = preferred; const state = model.state || (model.loaded ? 'ready' : 'loading'); $('modelPill').textContent = `${name}: ${{loading:'завантаження',ready:'готова',error:'помилка'}[state] || state}${model.device ? ` · ${model.device === 'cuda' ? 'CUDA' : 'CPU'}` : ''}`; $('modelPill').className = `pill ${state === 'ready' ? 'good' : 'warn'}`; $('modelPill').title = model.error || models.cuda_hint || ''; }
+  else { $('modelPill').textContent = 'Модель: не завантажена'; $('modelPill').className = 'pill'; $('modelPill').title = ''; }
   $('cudaHint').textContent = models.cuda_hint || '';
   if (models.cuda_hint) $('modelPill').title = models.cuda_hint;
-  const power = value.power || {};
-  $('powerPill').textContent = power.on_ac === true ? 'Живлення: мережа' : power.battery_percent != null ? `Живлення: батарея ${power.battery_percent}%` : 'Живлення: невідомо';
+  const profile = {'power-saver':'енергозбереження',balanced:'збалансований',performance:'продуктивність'}[power.profile];
+  $('powerPill').textContent = `${power.discharging ? 'Живлення: батарея' : 'Живлення'}${power.battery_percent != null ? ` · батарея ${power.battery_percent}%` : ''}${profile ? ` · ${profile}` : ' · режим невідомий'}`;
+  $('powerPill').className = `pill${power.low_power ? ' warn' : ''}`;
+  resourceView(value.resources);
   countdown = value.server.idle_shutdown_in_s; statusAt = Date.now(); renderCountdown();
 }
+function resourceView(res) {
+  const pill = $('resourcePill'), bg = res?.background || {};
+  if (res) $('settingsLive').textContent = `Поточні ліміти: CPU ${res.cpu_system_pct == null ? '—' : Math.round(res.cpu_system_pct) + '%'} / ${res.cpu_ceiling_pct}% · GPU ${res.gpu_util_pct == null ? '—' : res.gpu_util_pct + '%'} / ${res.gpu_ceiling_pct}% · доступно RAM ${res.mem_available_mb == null ? '—' : (res.mem_available_mb / 1024).toFixed(1) + ' ГБ'}${res.cpu_system_pct == null ? ' (виміри йдуть лише під час фонової задачі)' : ''}`;
+  pill.hidden = !res || !(bg.running || bg.waiting);
+  if (pill.hidden) return;
+  const parts = [];
+  if (bg.running) parts.push(`Фон: ${bg.device || '—'}`);
+  else if (bg.waiting) parts.push(`Фон: у черзі ${bg.waiting}`);
+  if (res.cpu_allowed_pct != null) parts.push(`CPU ≤${Math.round(res.cpu_allowed_pct)}%`);
+  if (res.cpu_others_pct != null) parts.push(`інші ${Math.round(res.cpu_others_pct)}%`);
+  if (res.gpu_util_pct != null) parts.push(`GPU ${res.gpu_util_pct}%`);
+  const gpuThrottled = bg.running && res.gpu_power_pct != null && res.gpu_power_pct < 100;
+  if (gpuThrottled) parts.push(`GPU-частка ${res.gpu_power_pct}%`);
+  if (res.mem_available_mb != null) parts.push(`RAM ${(res.mem_available_mb / 1024).toFixed(1)} ГБ`);
+  pill.textContent = parts.join(' · ');
+  pill.className = `pill${gpuThrottled || res.emergency_stop ? ' warn' : ''}`;
+  pill.title = [res.emergency_stop || '', res.swap_used_mb != null ? `swap служби: ${res.swap_used_mb} МіБ` : '',
+    `стелі CPU ${res.cpu_ceiling_pct}% і GPU ${res.gpu_ceiling_pct}%`,
+    res.log_path ? `журнал ресурсів: ${res.log_path}` : ''].filter(Boolean).join('\n');
+}
+const resourceControls = {cpuCeilingPct:'cpu_ceiling_pct',gpuCeilingPct:'gpu_ceiling_pct',cpuShareGpuPct:'cpu_share_gpu_pct',cpuShareHybridPct:'cpu_share_hybrid_pct',cpuShareCpuPct:'cpu_share_cpu_pct',emergencyCpuPct:'emergency_cpu_pct',emergencyGpuPct:'emergency_gpu_pct',emergencyRamPct:'emergency_ram_pct',emergencySamples:'emergency_samples',summaryDevice:'summary_device',hqDevice:'hq_device',llmThreads:'llm_threads',summaryDuringLive:'summary_during_live'};
+function applyResourceSettings(value) { for (const [id,key] of Object.entries(resourceControls)) { const el = $(id); if (!(key in value)) continue; if (el.type === 'checkbox') el.checked = value[key]; else el.value = value[key]; } for (const [id,key] of Object.entries(resourceControls)) { const hint = $(id).parentElement.querySelector('.hint'); if (hint && key in resourceDefaults && typeof resourceDefaults[key] === 'number') hint.textContent = hint.textContent.replace(/Типово \d+%/, `Типово ${resourceDefaults[key]}%`); } resourceMaxThreads = Number(value._max_cpu_count) || resourceMaxThreads || navigator.hardwareConcurrency || 1; $('llmThreads').max = Math.max(1, resourceMaxThreads); }
+function readResourceSettings() { const value = {}; for (const [id,key] of Object.entries(resourceControls)) { const el = $(id); value[key] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value; } return value; }
+async function openServerSettings() { $('serverSettingsError').textContent = ''; try { const value = await api('/api/settings'); resourceDefaults = value._defaults || {}; applyResourceSettings(value); $('serverSettings').showModal(); } catch (e) { $('serverSettingsError').textContent = e.message; $('serverSettings').showModal(); } }
+let resourceDefaults = {};
+let resourceMaxThreads = 0;
+async function saveResourceSettings(values = readResourceSettings()) { $('serverSettingsError').textContent = ''; try { const saved = await post('/api/settings', values); applyResourceSettings(saved); await refreshStatus(); } catch (e) { $('serverSettingsError').textContent = e.message; } }
 function renderCountdown() { $('idlePill').textContent = countdown == null ? 'Автовимкнення: пауза / вимкнено' : `Автовимкнення через ${time(Math.max(0, countdown - (Date.now() - statusAt) / 1000))}`; }
 function backlogView(size) { $('backlog').textContent = size >= 3 ? `У черзі фрагментів: ${size}` : ''; }
 async function refreshStatus() { try { statusView(await api('/api/status')); } catch (e) { $('serverPill').textContent = 'Сервер недоступний'; } }
 const settingControls = {language:'language',glossary:'glossary',liveModel:'live_model',fileModel:'file_model',systemSource:'system_source',micSource:'mic_source',echoDedupe:'echo_dedupe',autoHq:'auto_hq',idleMinutes:'idle_shutdown_minutes'};
-function applySettings(value) { settings = value; for (const [id, key] of Object.entries(settingControls)) { const el = $(id); if (!(key in value)) continue; if (el.type === 'checkbox') el.checked = value[key]; else if (el.tagName !== 'SELECT' || [...el.options].some(option => option.value === String(value[key]))) el.value = value[key]; } }
-async function saveSetting(id) { const el = $(id), key = settingControls[id]; const value = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value; try { applySettings(await post('/api/settings', {[key]:value})); notice(''); } catch (e) { notice(e.message); applySettings(settings); } }
+function applySettings(value) { settings = value; for (const [id, key] of Object.entries(settingControls)) { const el = $(id); if (!(key in value)) continue; if (el.type === 'checkbox') el.checked = value[key]; else if (el.tagName !== 'SELECT' || [...el.options].some(option => option.value === String(value[key]))) el.value = value[key]; } modeControls(); }
+async function saveSetting(id) {
+  const el = $(id), key = settingControls[id];
+  const value = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
+  try { const saved = await post('/api/settings', {[key]:value}); applySettings({...settings, [key]:saved[key]}); notice(''); }
+  catch (e) { notice(e.message); applySettings(settings); }
+}
 async function loadSources() { try { const value = await api('/api/sources'); const system = $('systemSource'), mic = $('micSource'); system.replaceChildren(new Option('Типовий вихід','default')); mic.replaceChildren(new Option('Типовий мікрофон','default')); for (const source of value.monitors || []) system.add(new Option(source.description || source.name, source.name)); for (const app of value.apps || []) system.add(new Option(`Застосунок: ${app.name}${app.media ? ' — ' + app.media : ''}`, `app:${app.name}`)); for (const source of value.microphones || []) mic.add(new Option(source.description || source.name, source.name)); for (const [el,key] of [[system,'system_source'],[mic,'mic_source']]) { const chosen = settings[key] || 'default'; if (![...el.options].some(option => option.value === chosen)) el.add(new Option(`Недоступне: ${chosen}`,chosen)); el.value = chosen; } if (value.error) notice(value.error); } catch (e) { notice(e.message); } }
 async function changeSources() { if (!session.active) return; try { await post('/api/session/sources', {system:$('systemEnabled').checked,mic:$('micEnabled').checked}); await refreshStatus(); } catch (e) { notice(e.message); await refreshStatus(); } }
 let unreadLines = 0;
 function atChatBottom() { const chat = $('chat'); return chat.scrollHeight - chat.clientHeight - chat.scrollTop <= 40; }
 function updateUnread() { const button = $('newLines'); button.textContent = `↓ Нові рядки (${unreadLines})`; button.hidden = unreadLines === 0; }
-function transcript(event) { const chat = $('chat'), follow = atChatBottom(), oldTop = chat.scrollTop; const entry = node('div',undefined,'entry'); entry.append(node('span',`[${event.time || time(event.start)}] `,'time'),node('strong',`[${event.label || (event.source === 'mic' ? 'Мікрофон' : 'Система')}] `,event.source === 'mic' ? 'mic' : 'system'),node('span',`${event.text || ''}${settings.language === 'auto' && event.language ? ` (${event.language})` : ''}`)); chat.append(entry); if (follow) { chat.scrollTop = chat.scrollHeight; unreadLines = 0; } else { chat.scrollTop = oldTop; unreadLines++; } updateUnread(); }
+function transcript(event) { if (session.mode === 'record') return; const chat = $('chat'), follow = atChatBottom(), oldTop = chat.scrollTop; const entry = node('div',undefined,'entry'); entry.append(node('span',`[${event.time || time(event.start)}] `,'time'),node('strong',`[${event.label || (event.source === 'mic' ? 'Мікрофон' : 'Система')}] `,event.source === 'mic' ? 'mic' : 'system'),node('span',`${event.text || ''}${settings.language === 'auto' && event.language ? ` (${event.language})` : ''}`)); chat.append(entry); if (follow) { chat.scrollTop = chat.scrollHeight; unreadLines = 0; } else { chat.scrollTop = oldTop; unreadLines++; } updateUnread(); }
 const jobLabels = {queued:'У черзі',running:'Обробка',done:'Готово',error:'Помилка',cancelled:'Скасовано'};
-function renderJobs() { $('jobs').replaceChildren(); for (const job of [...jobs.values()].reverse()) { const row = node('article',undefined,'job'), heading = node('div',undefined,'row spread'); heading.append(node('strong',job.name || job.original_filename || job.session_id || job.id),node('span',`${jobLabels[job.status] || job.status} · ${Math.round((job.progress || 0) * 100)}%${job.eta_s != null ? ` · ще ~${time(job.eta_s)}` : ''}`)); row.append(heading); const bar = document.createElement('progress'); bar.max = 1; bar.value = Number(job.progress) || 0; row.append(bar); if (job.stage) row.append(node('p',job.stage,'hint')); if (['queued','running'].includes(job.status)) { const cancel = node('button','Скасувати','small'); cancel.type = 'button'; cancel.onclick = async () => { try { const data = await post(`/api/jobs/${encodeURIComponent(job.id)}/cancel`); updateJob(data.job || data); } catch (e) { notice(e.message); } }; row.append(cancel); } if (['error','cancelled'].includes(job.status)) { const resume = node('button','Продовжити','small primary'); resume.type = 'button'; resume.onclick = async () => { resume.disabled = true; try { const data = await post(`/api/jobs/${encodeURIComponent(job.id)}/resume`); jobs.delete(job.id); updateJob(data.job || data); loadSessions(); } catch (e) { notice(e.message); resume.disabled = false; } }; row.append(resume); } if (job.kind === 'summary' && job.status === 'done' && safeFileUrl(job.result_url) !== '#') { const link = node('a','Відкрити підсумок','download'); link.href = safeFileUrl(job.result_url); link.target = '_blank'; link.rel = 'noopener'; row.append(link); } if (job.error) row.append(node('p',job.error,'warn')); if (job.model_used) row.append(node('p',`Модель: ${job.model_used}`,'hint')); $('jobs').append(row); } }
+function renderJobs() { $('jobs').replaceChildren(); for (const job of [...jobs.values()].reverse()) { const row = node('article',undefined,'job'), heading = node('div',undefined,'row spread'); heading.append(node('strong',job.name || job.original_filename || job.session_id || job.id),node('span',`${jobLabels[job.status] || job.status} · ${Math.round((job.progress || 0) * 100)}%${job.eta_s != null ? ` · ще ~${time(job.eta_s)}` : ''}`)); row.append(heading); const bar = document.createElement('progress'); bar.max = 1; bar.value = Number(job.progress) || 0; row.append(bar); if (job.stage) row.append(node('p',job.stage,'hint')); if (['queued','running'].includes(job.status)) { const cancel = node('button','Скасувати','small'); cancel.type = 'button'; cancel.onclick = async () => { try { const data = await post(`/api/jobs/${encodeURIComponent(job.id)}/cancel`); updateJob(data.job || data); } catch (e) { notice(e.message); } }; row.append(cancel); } if (['error','cancelled'].includes(job.status)) { const resume = node('button','Продовжити','small primary'); resume.type = 'button'; processingButton(resume); resume.onclick = () => runProcessingJob(resume, `/api/jobs/${encodeURIComponent(job.id)}/resume`, result => { jobs.delete(job.id); updateJob(result); loadSessions(); }); row.append(resume); } if (job.kind === 'summary' && job.status === 'done' && safeFileUrl(job.result_url) !== '#') { const link = node('a','Відкрити підсумок','download'); link.href = safeFileUrl(job.result_url); link.target = '_blank'; link.rel = 'noopener'; row.append(link); } if (job.error) row.append(node('p',job.error,'warn')); if (job.model_used) row.append(node('p',`Модель: ${job.model_used}`,'hint')); $('jobs').append(row); } }
 function updateJob(job) { if (!job?.id) return; jobs.set(job.id,job); renderJobs(); if (['done','error','cancelled'].includes(job.status)) loadSessions(); }
 async function loadJobs() { try { for (const job of (await api('/api/jobs')).jobs || []) jobs.set(job.id,job); renderJobs(); } catch (e) { notice(e.message); } }
 function safeFileUrl(url) { return typeof url === 'string' && url.startsWith('/recordings/') ? url : '#'; }
@@ -71,20 +260,35 @@ $('chat').addEventListener('scroll', () => { if (atChatBottom()) { unreadLines =
 $('newLines').onclick = () => { $('chat').scrollTop = $('chat').scrollHeight; unreadLines = 0; updateUnread(); };
 $('chatExpand').onclick = () => { const expanded = $('chatPanel').classList.toggle('expanded'); $('chatExpand').textContent = expanded ? 'Згорнути' : 'Розгорнути'; };
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && $('chatPanel').classList.contains('expanded')) { $('chatPanel').classList.remove('expanded'); $('chatExpand').textContent = 'Розгорнути'; } });
-async function loadSessions() { try { const data = await api('/api/sessions'); $('sessions').replaceChildren(); if (!data.sessions?.length) { $('sessions').append(node('p','Ще немає збережених сесій.','muted')); return; } for (const item of data.sessions) { const article = node('article',undefined,'session'), meta = item.meta || {}, top = node('div',undefined,'row spread'); top.append(node('strong',item.kind === 'upload' ? meta.original_filename || item.id : `Зустріч · ${item.id.replace('meeting_','')}`)); const remove = node('button','Видалити','small danger'); remove.onclick = async () => { if (!confirm(`Видалити сесію ${item.id} разом із файлами?`)) return; try { await api(`/api/sessions/${encodeURIComponent(item.id)}`,{method:'DELETE'}); loadSessions(); } catch (e) { notice(e.message); } }; top.append(remove); article.append(top); const date = meta.started_at || meta.created_at; if (date) article.append(node('p',new Date(date).toLocaleString('uk-UA'),'hint')); if (meta.sources) { const sources = Array.isArray(meta.sources) ? meta.sources : Object.keys(meta.sources).filter(key => meta.sources[key]); article.append(node('p',`Джерела: ${sources.map(source => source === 'system' ? 'Система' : source === 'mic' ? 'Мікрофон' : source).join(', ') || '—'}`,'hint')); } for (const file of item.files || []) { const row = node('div',undefined,'file'); row.append(node('span',file.label || file.name)); if (/\.wav$/.test(file.name) || file.name.startsWith('original.')) { const player = document.createElement('audio'); player.controls = true; player.preload = 'none'; player.src = safeFileUrl(file.url); row.append(player); } else row.append(node('span',`${Math.round((file.size || 0) / 1024)} КіБ`,'hint')); const link = node('a','Завантажити','download'); link.href = safeFileUrl(file.url); link.download = file.name; row.append(link); article.append(row); } if (item.kind === 'meeting') { const hq = node('button','Якісна транскрипція (large-v3)','small'); hq.onclick = async () => { hq.disabled = true; try { const data = await post(`/api/jobs/session/${encodeURIComponent(item.id)}`); updateJob(data.job || data); } catch (e) { notice(e.message); } finally { hq.disabled = false; } }; article.append(hq); } if (['error','cancelled'].includes(meta.job?.status)) { const resume = node('button','Продовжити','small primary'); resume.type = 'button'; resume.onclick = async () => { resume.disabled = true; try { const data = await post(`/api/sessions/${encodeURIComponent(item.id)}/resume`); updateJob(data.job || data); loadSessions(); } catch (e) { notice(e.message); resume.disabled = false; } }; article.append(resume); } $('sessions').append(article); } } catch (e) { notice(e.message); } }
+async function loadSessions() { try { const data = await api('/api/sessions'); $('sessions').replaceChildren(); if (!data.sessions?.length) { $('sessions').append(node('p','Ще немає збережених сесій.','muted')); return; } for (const item of data.sessions) { const article = node('article',undefined,'session'), meta = item.meta || {}, top = node('div',undefined,'row spread'); top.append(node('strong',item.kind === 'upload' ? meta.original_filename || item.id : `Зустріч · ${item.id.replace('meeting_','')}`)); const remove = node('button','Видалити','small danger'); remove.onclick = async () => { if (!confirm(`Видалити сесію ${item.id} разом із файлами?`)) return; try { await api(`/api/sessions/${encodeURIComponent(item.id)}`,{method:'DELETE'}); loadSessions(); } catch (e) { notice(e.message); } }; top.append(remove); article.append(top); const date = meta.started_at || meta.created_at; if (date) article.append(node('p',new Date(date).toLocaleString('uk-UA'),'hint')); if (meta.sources) { const sources = Array.isArray(meta.sources) ? meta.sources : Object.keys(meta.sources).filter(key => meta.sources[key]); article.append(node('p',`Джерела: ${sources.map(source => source === 'system' ? 'Система' : source === 'mic' ? 'Мікрофон' : source).join(', ') || '—'}`,'hint')); } for (const file of item.files || []) { const row = node('div',undefined,'file'); row.append(node('span',file.label || file.name)); if (/\.wav$/.test(file.name) || file.name.startsWith('original.')) { const player = document.createElement('audio'); player.controls = true; player.preload = 'none'; player.src = safeFileUrl(file.url); row.append(player); } else row.append(node('span',`${Math.round((file.size || 0) / 1024)} КіБ`,'hint')); const link = node('a','Завантажити','download'); const url = safeFileUrl(file.url); link.href = url === '#' ? url : `${url}?download=1`; link.download = file.download_name || file.name; row.append(link); article.append(row); } if (item.kind === 'meeting') { const hq = node('button','Якісна транскрипція (large-v3)','small'); processingButton(hq); hq.onclick = () => runProcessingJob(hq, `/api/jobs/session/${encodeURIComponent(item.id)}`, updateJob); article.append(hq); } if (['error','cancelled'].includes(meta.job?.status)) { const resume = node('button','Продовжити','small primary'); resume.type = 'button'; processingButton(resume); resume.onclick = () => runProcessingJob(resume, `/api/sessions/${encodeURIComponent(item.id)}/resume`, result => { updateJob(result); loadSessions(); }); article.append(resume); } $('sessions').append(article); } } catch (e) { notice(e.message); } }
 function showOverlay(reason) { $('overlayTitle').textContent = 'Сервер вимкнено'; $('overlayReason').textContent = reason; $('overlay').hidden = false; }
-function connect() { if (shutdownReceived) return; socket = new WebSocket(`ws://${location.host}/ws`); socket.onopen = () => { retries = 0; $('overlay').hidden = true; refreshStatus(); }; socket.onmessage = event => { let data; try { data = JSON.parse(event.data); } catch { return; } switch (data.type) { case 'status': statusView(data.status || data); break; case 'transcript': transcript(data); break; case 'backlog': backlogView(data.size); break; case 'job': updateJob(data.job || data); break; case 'log': notice(data.text); break; case 'shutdown': shutdownReceived = true; clearTimeout(retryTimer); showOverlay(data.reason === 'idle' ? 'Причина: немає активної роботи.' : 'Причина: вимкнено користувачем.'); break; } }; socket.onclose = () => { if (shutdownReceived) return; $('serverPill').textContent = 'З’єднання втрачено'; if (retries < 5) { const delay = Math.min(1000 * 2 ** retries,10000); retries++; retryTimer = setTimeout(connect,delay); } else showOverlay('З’єднання із сервером втрачено.'); }; socket.onerror = () => socket.close(); }
+function connect() { if (shutdownReceived) return; socket = new WebSocket(`ws://${location.host}/ws`); socket.onopen = () => { retries = 0; $('overlay').hidden = true; refreshStatus(); }; socket.onmessage = event => { let data; try { data = JSON.parse(event.data); } catch { return; } switch (data.type) { case 'status': statusView(data.status || data); break; case 'level': level(data); break; case 'transcript': transcript(data); break; case 'backlog': backlogView(data.size); break; case 'job': updateJob(data.job || data); break; case 'log': notice(data.text); break; case 'shutdown': shutdownReceived = true; clearTimeout(retryTimer); showOverlay(data.reason === 'idle' ? 'Причина: немає активної роботи.' : 'Причина: вимкнено користувачем.'); break; } }; socket.onclose = () => { if (shutdownReceived) return; $('serverPill').textContent = 'З’єднання втрачено'; if (retries < 5) { const delay = Math.min(1000 * 2 ** retries,10000); retries++; retryTimer = setTimeout(connect,delay); } else showOverlay('З’єднання із сервером втрачено.'); }; socket.onerror = () => socket.close(); }
 $('wake').onclick = async () => { $('wake').disabled = true; $('wakeState').textContent = 'Очікування запуску…'; const deadline = Date.now() + 60000; while (Date.now() < deadline) { try { const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(),3000); try { await api('/api/status',{signal:controller.signal}); location.reload(); return; } finally { clearTimeout(timeout); } } catch {} await new Promise(resolve => setTimeout(resolve,1000)); } $('wakeState').textContent = 'Сервер не запустився. Виконайте vts open у терміналі.'; $('wake').disabled = false; };
 $('shutdown').onclick = async () => { if (!confirm('Вимкнути локальний сервер?')) return; try { await post('/api/shutdown'); } catch (e) { if (e.status === 409 && confirm('Є активні задачі — вимкнути все одно?')) { try { await post('/api/shutdown?force=1'); } catch (err) { notice(err.message); } } else if (e.status !== 409) notice(e.message); } };
-$('start').onclick = async () => { try { await post('/api/session/start',{system:$('systemEnabled').checked,mic:$('micEnabled').checked}); await refreshStatus(); loadSessions(); } catch (e) { notice(e.message); } };
+$('openServerSettings').onclick = openServerSettings;
+$('closeServerSettings').onclick = () => $('serverSettings').close();
+$('saveServerSettings').onclick = () => saveResourceSettings();
+$('resetServerSettings').onclick = () => { const defaults = {}; for (const key of Object.values(resourceControls)) defaults[key] = resourceDefaults[key]; applyResourceSettings({...defaults,_max_cpu_count:$('llmThreads').max}); saveResourceSettings(defaults); };
+async function startSession(mode) {
+  if ($(mode === 'record' ? 'record' : 'start').disabled) return;
+  startPending = true; modeControls();
+  try { const started = await post('/api/session/start',{mode,system:$('systemEnabled').checked,mic:$('micEnabled').checked}); if (started?.notice) notice(started.notice); await refreshStatus(); loadSessions(); }
+  catch (e) { await processingError(e); }
+  finally { startPending = false; modeControls(); }
+}
+$('record').onclick = () => startSession('record');
+$('start').onclick = () => startSession('live');
+$('processing').onclick = () => setProcessing(!processing.enabled);
+$('enableProcessing').onclick = () => setProcessing(true);
+$('disableProcessing').onclick = () => setProcessing(false);
 $('stop').onclick = async () => { try { await post('/api/session/stop'); await refreshStatus(); loadSessions(); } catch (e) { notice(e.message); } };
 $('systemEnabled').onchange = changeSources; $('micEnabled').onchange = changeSources;
 for (const id of Object.keys(settingControls)) $(id).onchange = () => saveSetting(id);
 $('refreshSources').onclick = loadSources; $('refreshSessions').onclick = loadSessions;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('chat').textContent); notice('Текст скопійовано.'); } catch { notice('Браузер не дозволив копіювання. Виділіть текст вручну.'); } };
-$('upload').onclick = () => { const file = $('file').files[0]; if (!file) { notice('Спочатку виберіть файл.'); return; } if (file.size > 2 * 1024 ** 3) { notice('Файл перевищує ліміт 2 ГіБ.'); return; } const body = new FormData(); body.append('file',file); const xhr = new XMLHttpRequest(); $('upload').disabled = true; $('uploadProgress').hidden = false; $('uploadProgress').value = 0; $('uploadState').textContent = 'Завантаження…'; xhr.open('POST','/api/jobs/upload'); xhr.upload.onprogress = event => { if (event.lengthComputable) $('uploadProgress').value = event.loaded / event.total * 100; }; xhr.onload = () => { let data = {}; try { data = JSON.parse(xhr.responseText); } catch {} if (xhr.status === 202) { updateJob(data.job || data); $('uploadState').textContent = 'Файл у черзі обробки.'; $('file').value = ''; } else $('uploadState').textContent = errorText(data,`Помилка завантаження (${xhr.status}).`); $('upload').disabled = false; loadSessions(); }; xhr.onerror = () => { $('uploadState').textContent = 'Не вдалося завантажити файл.'; $('upload').disabled = false; }; xhr.send(body); };
+$('upload').onclick = () => { if ($('upload').disabled) return; const file = $('file').files[0]; if (!file) { notice('Спочатку виберіть файл.'); return; } if (file.size > 2 * 1024 ** 3) { notice('Файл перевищує ліміт 2 ГіБ.'); return; } const body = new FormData(); body.append('file',file); const xhr = new XMLHttpRequest(); processingButton($('upload'), true); $('uploadProgress').hidden = false; $('uploadProgress').value = 0; $('uploadState').textContent = 'Завантаження…'; xhr.open('POST','/api/jobs/upload'); xhr.upload.onprogress = event => { if (event.lengthComputable) $('uploadProgress').value = event.loaded / event.total * 100; }; xhr.onload = () => { let data = {}; try { data = JSON.parse(xhr.responseText); } catch {} if (xhr.status === 202) { updateJob(data.job || data); $('uploadState').textContent = 'Файл у черзі обробки.'; $('file').value = ''; } else { const message = errorText(data,`Помилка завантаження (${xhr.status}).`); $('uploadState').textContent = message; processingError({message,status:xhr.status}); } processingButton($('upload'), false); loadSessions(); }; xhr.onerror = () => { $('uploadState').textContent = 'Не вдалося завантажити файл.'; processingButton($('upload'), false); }; xhr.send(body); };
 (async () => { try { applySettings(await api('/api/settings')); } catch (e) { notice(e.message); } await loadSources(); await Promise.all([refreshStatus(),loadSessions(),loadJobs()]); connect(); })();
-setInterval(renderCountdown,1000); setInterval(() => { if (!shutdownReceived && !$('overlay').hidden) return; if (!shutdownReceived) refreshStatus(); },15000);
+setInterval(() => { if (document.hidden) return; renderCountdown(); renderRecordingClock(); },1000); setInterval(() => { if (document.hidden || (!shutdownReceived && !$('overlay').hidden)) return; if (!shutdownReceived) refreshStatus(); },15000);
 })();
 </script>
 </body>

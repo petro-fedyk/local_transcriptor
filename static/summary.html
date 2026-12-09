@@ -10,9 +10,9 @@
 <body>
 <header><div class="row spread"><h1>Підсумки зустрічей</h1><a href="/">← До транскрипції</a></div><p id="llmStatus" class="pill warn" role="status">Перевірка моделі…</p></header>
 <main>
-<section class="panel" aria-labelledby="sessionsTitle"><div class="row spread"><h2 id="sessionsTitle">Записані сесії</h2><button id="refresh" class="small" type="button">Оновити</button></div><p id="message" class="warn" role="status"></p><div id="sessions"><p class="muted">Завантаження…</p></div></section>
+<section class="panel" aria-labelledby="sessionsTitle"><div class="row spread"><h2 id="sessionsTitle">Записані сесії</h2><button id="refresh" class="small" type="button">Оновити</button></div><p id="message" class="warn" role="status"></p><button id="enableProcessing" class="small primary" type="button" hidden>Увімкнути обробку</button><div id="sessions"><p class="muted">Завантаження…</p></div></section>
 <p class="hint">Обробка 2–3-годинної зустрічі може тривати довго. Під час запису або транскрипції модель підсумків чекає, щоб не займати відеопам’ять.</p>
-<details class="panel"><summary>Підсумувати інший текстовий файл</summary><p class="hint">Підтримуються .txt, .srt і .md до 20 МіБ.</p><div class="row"><input id="uploadFile" type="file" accept=".txt,.srt,.md,text/plain,text/markdown" aria-label="Текстовий файл"><button id="upload" class="primary" type="button" disabled>Завантажити й підсумувати</button></div><p id="uploadMessage" class="warn" role="status"></p></details>
+<details class="panel"><summary>Підсумувати інший текстовий файл</summary><p class="hint">Підтримуються .txt, .srt і .md до 20 МіБ.</p><div class="row"><input id="uploadFile" type="file" accept=".txt,.srt,.md,text/plain,text/markdown" aria-label="Текстовий файл"><button id="upload" class="primary" type="button" disabled>Завантажити й підсумувати</button></div><p id="uploadMessage" class="warn" role="status"></p><button id="enableUploadProcessing" class="small primary" type="button" hidden>Увімкнути обробку</button></details>
 </main>
 <script>
 (() => {
@@ -20,12 +20,51 @@
 const $ = id => document.getElementById(id);
 const node = (tag, text, cls) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = String(text); if (cls) el.className = cls; return el; };
 const jobs = new Map(), choices = new Map(), expanded = new Set(), markdownCache = new Map();
+const processingRecovery = [[$('enableProcessing'),$('message')],[$('enableUploadProcessing'),$('uploadMessage')]];
 let sources = [], ready = false, socket, retries = 0, retryTimer;
+let enablingProcessing = false;
 const labels = {queued:'У черзі',running:'Обробка',done:'Готово',error:'Помилка',cancelled:'Скасовано'};
 const fileLabels = {'transcript_hq.txt':'Якісна транскрипція','transcript.txt':'Транскрипція','transcript_hq.srt':'Якісні субтитри','summary_input.txt':'Вхідний текст','summary_input.srt':'Вхідний текст','summary_input.md':'Вхідний текст'};
 function errorText(data, fallback) { const detail = data && (data.detail || data.error); return typeof detail === 'string' ? detail : fallback; }
-async function api(path, options = {}) { const response = await fetch(path, options); let data = {}; try { data = await response.json(); } catch {} if (!response.ok) throw new Error(errorText(data, `Помилка сервера (${response.status}).`)); return data; }
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) {
+    if (response.status === 409 && options.method === 'POST') {
+      if (path === '/api/jobs/summary/upload') $('enableUploadProcessing').hidden = false;
+      if (path === '/api/jobs/summary' || /^\/api\/jobs\/[^/]+\/resume$/.test(path)) $('enableProcessing').hidden = false;
+    }
+    throw new Error(errorText(data, `Помилка сервера (${response.status}).`));
+  }
+  return data;
+}
 const post = (path, data) => api(path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data || {})});
+async function enableProcessing(message) {
+  if (enablingProcessing) return;
+  enablingProcessing = true;
+  for (const [button] of processingRecovery) button.disabled = true;
+  try {
+    let status = await api('/api/status');
+    if (!status.processing?.enabled) {
+      if (status.power?.low_power && !confirm('Активний режим низького енергоспоживання. Увімкнути обробку?')) return;
+      await post('/api/processing',{enabled:true});
+      status = await api('/api/status');
+      if (!status.processing?.enabled) throw new Error('Обробка досі вимкнена.');
+    }
+    for (const [button,recoveryMessage] of processingRecovery) {
+      if (!button.hidden) recoveryMessage.textContent = 'Обробку ввімкнено. Повторіть дію.';
+      button.hidden = true;
+    }
+    await loadStatus();
+  } catch (e) {
+    message.textContent = e.message;
+  } finally {
+    enablingProcessing = false;
+    for (const [button] of processingRecovery) button.disabled = false;
+  }
+}
+for (const [button,message] of processingRecovery) button.onclick = () => enableProcessing(message);
 function time(value) { const seconds = Math.max(0,Math.floor(Number(value) || 0)); return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`; }
 function validId(id) { return /^(meeting|upload|summary)_[0-9_-]+$/.test(id); }
 function fileUrl(id, name) { return validId(id) && ['summary.md','summary_source.txt'].includes(name) ? `/recordings/${encodeURIComponent(id)}/${name}` : '#'; }
@@ -133,10 +172,13 @@ function render() {
     const preferred = [...files].sort((a,b) => (order.indexOf(a.file) < 0 ? 99 : order.indexOf(a.file)) - (order.indexOf(b.file) < 0 ? 99 : order.indexOf(b.file)))[0];
     let selected = files.find(item => item.file === choices.get(id)) || preferred;
     const picker = node('div',undefined,'row'); picker.append(node('span','Транскрипт:'));
+    let select = null;
     if (files.length > 1) {
-      const select = node('select'); select.setAttribute('aria-label',`Транскрипт для ${id}`);
+      select = node('select'); select.setAttribute('aria-label',`Транскрипт для ${id}`);
       for (const file of files) select.append(new Option(`${fileLabels[file.file] || file.file} · ${Math.round(file.size / 1024)} КіБ`,file.file));
-      select.value = selected.file; select.onchange = () => { choices.set(id,select.value); }; picker.append(select);
+      select.value = selected.file;
+      select.onchange = () => { choices.set(id,select.value); selected = files.find(item => item.file === select.value) || selected; };
+      picker.append(select);
     } else picker.append(node('span',fileLabels[selected.file] || selected.file,'muted'));
     card.append(picker);
     const job = sessionJob(id), actions = node('div',undefined,'row card-actions'); actions.style.marginTop = '12px';
@@ -149,8 +191,17 @@ function render() {
       const markdown = node('div',undefined,'markdown'); markdown.hidden = !expanded.has(id);
       show.onclick = () => { if (expanded.has(id)) expanded.delete(id); else expanded.add(id); markdown.hidden = !expanded.has(id); show.textContent = expanded.has(id) ? 'Сховати підсумок' : 'Показати підсумок'; show.setAttribute('aria-expanded',String(expanded.has(id))); if (expanded.has(id)) showMarkdown(id,markdown); };
       actions.append(show);
-      const download = node('a','Завантажити .md','download'); download.href = fileUrl(id,'summary.md'); download.download = 'summary.md'; actions.append(download);
-      if (files.some(item => item.has_summary_source)) { const input = node('a','Текст без дублів','download'); input.href = fileUrl(id,'summary_source.txt'); input.download = 'summary_source.txt'; actions.append(input); }
+      const download = node('a','Завантажити .md','download');
+      download.href = `${fileUrl(id,'summary.md')}?download=1`;
+      actions.append(download);
+      const input = files.some(item => item.has_summary_source) ? node('a','Текст без дублів','download') : null;
+      if (input) { input.href = `${fileUrl(id,'summary_source.txt')}?download=1`; actions.append(input); }
+      const updateDownloadNames = () => {
+        download.download = selected.summary_download_name || 'summary.md';
+        if (input) input.download = selected.summary_source_download_name || 'summary_source.txt';
+      };
+      updateDownloadNames();
+      select?.addEventListener('change',updateDownloadNames);
       card.append(actions); card.append(markdown); if (expanded.has(id)) showMarkdown(id,markdown);
     } else card.append(actions);
     renderJob(job,card); host.append(card);
@@ -161,7 +212,7 @@ function updateJob(job) {
   jobs.set(job.id,job); render();
   if (['done','error','cancelled'].includes(job.status)) { if (job.status === 'done') markdownCache.delete(job.session_id); loadSources(); }
 }
-async function loadSources() { try { sources = (await api('/api/summary/sources')).sources || []; $('message').textContent = ''; render(); } catch (e) { $('message').textContent = e.message; } }
+async function loadSources() { try { sources = (await api('/api/summary/sources')).sources || []; if ($('enableProcessing').hidden) $('message').textContent = ''; render(); } catch (e) { $('message').textContent = e.message; } }
 async function loadJobs() { try { for (const job of (await api('/api/jobs')).jobs || []) if (job.kind === 'summary') jobs.set(job.id,job); render(); } catch (e) { $('message').textContent = e.message; } }
 async function loadStatus() { try { const status = await api('/api/llm/status'); ready = !!status.ready; $('llmStatus').textContent = ready ? `Модель: ${status.model}` : status.hint || 'Модель підсумків недоступна.'; $('llmStatus').className = `pill ${ready ? 'good' : 'warn'}`; } catch (e) { ready = false; $('llmStatus').textContent = e.message; $('llmStatus').className = 'pill warn'; } $('upload').disabled = !ready; render(); }
 function connect() {

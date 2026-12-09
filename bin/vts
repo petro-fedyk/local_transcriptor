@@ -10,6 +10,14 @@ URL="http://127.0.0.1:$PORT"
 [[ "$PORT" =~ ^[0-9]+$ ]] && ((PORT >= 1 && PORT <= 65535)) || { printf 'Некоректний порт VTS_PORT.\n' >&2; exit 1; }
 fail() { printf 'Помилка: %s\n' "$*" >&2; exit 1; }
 require_python() { [[ -x "$PY" ]] || fail 'Середовище Python відсутнє. Виконайте ./install.sh.'; }
+export_nvidia_libs() {
+  local directory libpath=""
+  for directory in "$DATA"/venv/lib/python3*/site-packages/nvidia/*/lib; do
+    [[ -d "$directory" ]] || continue
+    libpath+="${libpath:+:}$directory"
+  done
+  export LD_LIBRARY_PATH="${libpath}${LD_LIBRARY_PATH:+${libpath:+:}$LD_LIBRARY_PATH}"
+}
 socket_installed() { command -v systemctl >/dev/null && systemctl --user cat voice-to-speech.socket >/dev/null 2>&1; }
 probe() { curl --silent --fail --connect-timeout 1 --max-time 2 "$URL/api/status" >/dev/null 2>&1; }
 ensure_up() {
@@ -58,6 +66,7 @@ usage() {
   transcribe ФАЙЛ [--no-wait] завантажити файл для транскрипції
   resume SESSION_ID          продовжити перервану транскрипцію
   models                    підготувати моделі Whisper і підсумку (~2,5 ГБ) та llama-server
+  limits                    застосувати ліміти служби (CPU, пам'ять, swap, OOM) без перевстановлення
   install                   встановити залежності та інтеграцію з системою
   uninstall                 прибрати інтеграцію, залишити записи й моделі
   help                      показати довідку
@@ -71,11 +80,7 @@ case "$cmd" in
   run)
     [[ $# -eq 0 ]] || fail 'Команда run не приймає параметрів; використовуйте VTS_PORT.'
     require_python
-    shopt -s nullglob
-    libs=("$DATA"/venv/lib/python3*/site-packages/nvidia/*/lib)
-    libpath=""
-    for directory in "${libs[@]}"; do libpath+="${libpath:+:}$directory"; done
-    export LD_LIBRARY_PATH="${libpath}${LD_LIBRARY_PATH:+${libpath:+:}$LD_LIBRARY_PATH}"
+    export_nvidia_libs
     export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
     export VTS_DATA_DIR="$DATA" HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
     exec "$PY" -m voice_to_speech --port "$PORT"
@@ -99,11 +104,14 @@ case "$cmd" in
   status) require_python; curl --silent --show-error --fail --max-time 5 "$URL/api/status" | "$PY" -m json.tool ;;
   doctor)
     [[ $# -eq 0 ]] || fail 'Команда doctor не приймає параметрів.'
-    python3 - <<'PY'
+    python3 - "$PY" <<'PY'
 from pathlib import Path
+import platform
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 
 def run(*args):
     try:
@@ -113,6 +121,15 @@ def run(*args):
         return None
 
 print('Перевірка безпеки зустрічі')
+if platform.system() == 'Linux' and platform.machine() == 'x86_64':
+    python = Path(sys.argv[1])
+    if any(path.is_file() for path in python.parent.parent.glob('lib/python3*/site-packages/nvidia/cuda_runtime/lib/libcudart.so.12')):
+        print('- CUDA Runtime: libcudart.so.12 доступна у середовищі vts')
+    elif python.is_file():
+        print('- CUDA Runtime: libcudart.so.12 відсутня у середовищі vts')
+        print(f'  Встановіть: {shlex.quote(str(python))} -m pip install nvidia-cuda-runtime-cu12==12.9.79')
+    else:
+        print('- CUDA Runtime: середовище vts відсутнє. Виконайте ./install.sh.')
 try:
     params = Path('/proc/driver/nvidia/params').read_text()
 except OSError:
@@ -143,7 +160,7 @@ print('- Помилки GPU попереднього запуску: ' + (str(le
 memory = run('nvidia-smi', '--query-gpu=memory.total,memory.free', '--format=csv,noheader,nounits')
 print('- VRAM зараз: ' + (memory.splitlines()[0] + ' МіБ (всього, вільно)' if memory else 'недоступно'))
 print('- Блокування сну: ' + ('systemd-inhibit доступний' if shutil.which('systemd-inhibit') else 'systemd-inhibit відсутній'))
-limits = run('systemctl', '--user', 'show', 'voice-to-speech.service', '-p', 'MemoryMax', '-p', 'OOMScoreAdjust')
+limits = run('systemctl', '--user', 'show', 'voice-to-speech.service', '-p', 'MemoryHigh', '-p', 'MemoryMax', '-p', 'MemorySwapMax', '-p', 'CPUWeight', '-p', 'OOMScoreAdjust')
 print('- Ліміти служби: ' + (limits.replace('\n', '; ') if limits else 'недоступно'))
 PY
     ;;
@@ -178,6 +195,7 @@ PY
   models)
     [[ $# -eq 0 ]] || fail 'Команда models не приймає параметрів.'
     require_python
+    export_nvidia_libs
     HF_HUB_OFFLINE=0 HF_XET_HIGH_PERFORMANCE=1 PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" "$PY" - "$DATA" <<'PY'
 import hashlib
 import os
@@ -305,10 +323,23 @@ for name, repository in repositories.items():
 print("Обидві моделі готові до автономної роботи.")
 PY
     ;;
+  limits)
+    [[ $# -eq 0 ]] || fail 'Команда limits не приймає параметрів.'
+    command -v systemctl >/dev/null || fail 'systemctl недоступний.'
+    dropin="$HOME/.config/systemd/user/voice-to-speech.service.d"
+    mkdir -p -- "$dropin"
+    install -m 0644 -- "$ROOT/systemd/limits.conf" "$dropin/limits.conf"
+    systemctl --user daemon-reload
+    printf 'Ліміти записано: %s/limits.conf\n' "$dropin"
+    systemctl --user show voice-to-speech.service -p CPUWeight -p IOWeight -p MemoryHigh -p MemoryMax -p MemorySwapMax -p TimeoutStopUSec | sed 's/^/  /'
+    printf 'Nice і час зупинки діють після перезапуску служби (vts stop; сервер стартує знову при відкритті сторінки).\n'
+    ;;
   install) exec "$ROOT/install.sh" "$@" ;;
   uninstall)
     systemctl --user stop voice-to-speech.service voice-to-speech.socket 2>/dev/null || true
     systemctl --user disable voice-to-speech.socket 2>/dev/null || true
+    rm -f -- "$HOME/.config/systemd/user/voice-to-speech.service.d/limits.conf"
+    rmdir -- "$HOME/.config/systemd/user/voice-to-speech.service.d" 2>/dev/null || true
     rm -f -- "$HOME/.config/systemd/user/voice-to-speech.service" "$HOME/.config/systemd/user/voice-to-speech.socket" "$HOME/.local/share/applications/voice-to-speech.desktop"
     if [[ -L "$HOME/.local/bin/vts" && "$(readlink -f "$HOME/.local/bin/vts")" == "$SCRIPT" ]]; then rm -- "$HOME/.local/bin/vts"; fi
     systemctl --user daemon-reload 2>/dev/null || true

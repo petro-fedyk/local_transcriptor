@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import logging
 import os
+import signal
 import socket
 import sys
 
@@ -26,6 +28,8 @@ def main(argv=None) -> int:
     if not 1 <= args.port <= 65535:
         parser.error("Порт має бути від 1 до 65535.")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    # `kill -USR1 <pid>` dumps every thread stack to the journal (diagnosing hangs).
+    faulthandler.register(signal.SIGUSR1, all_threads=True)
     inherited_fd = socket_activation_fd(os.environ, os.getpid())
     if inherited_fd is not None:
         listening_socket = socket.socket(fileno=inherited_fd)

@@ -12,8 +12,8 @@ import threading
 DATA_DIR = Path(os.environ.get("VTS_DATA_DIR") or "~/.local/share/voice-to-speech").expanduser()
 RECORDINGS = DATA_DIR / "recordings"
 MODELS = DATA_DIR / "models"
-LLM_MODEL_REPO = "ggml-org/gemma-3-4b-it-GGUF"
-LLM_MODEL_FILE = "gemma-3-4b-it-Q4_K_M.gguf"
+LLM_MODEL_REPO = "INSAIT-Institute/MamayLM-Gemma-3-12B-IT-v1.0-GGUF"
+LLM_MODEL_FILE = "MamayLM-Gemma-3-12B-IT-v1.0.Q4_K_M.gguf"
 
 
 @dataclass(frozen=True)
@@ -58,6 +58,26 @@ class Settings:
     echo_dedupe: bool = True
     auto_hq: bool = False
     idle_shutdown_minutes: int = 15
+    cpu_ceiling_pct: int = field(default_factory=lambda: _env_int("VTS_CPU_CEILING_PCT", 80))
+    gpu_ceiling_pct: int = field(default_factory=lambda: _env_int("VTS_GPU_CEILING_PCT", 80))
+    cpu_share_gpu_pct: int = field(default_factory=lambda: _env_int("VTS_CPU_SHARE_GPU_PCT", 35))
+    cpu_share_hybrid_pct: int = field(default_factory=lambda: _env_int("VTS_CPU_SHARE_HYBRID_PCT", 70))
+    cpu_share_cpu_pct: int = field(default_factory=lambda: _env_int("VTS_CPU_SHARE_CPU_PCT", 50))
+    emergency_cpu_pct: int = field(default_factory=lambda: _env_int("VTS_EMERGENCY_CPU_PCT", 90))
+    emergency_gpu_pct: int = field(default_factory=lambda: _env_int("VTS_EMERGENCY_GPU_PCT", 90))
+    emergency_ram_pct: int = field(default_factory=lambda: _env_int("VTS_EMERGENCY_RAM_PCT", 90))
+    emergency_samples: int = field(default_factory=lambda: max(1, _env_int("VTS_EMERGENCY_SAMPLES", 2)))
+    summary_device: str = "auto"
+    hq_device: str = "auto"
+    llm_threads: int = 0
+    summary_during_live: bool = False
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
 
 
 class SettingsError(ValueError):
@@ -93,6 +113,34 @@ def validate_settings(values: dict) -> dict:
     if "idle_shutdown_minutes" in result and (type(result["idle_shutdown_minutes"]) is not int or
        not 0 <= result["idle_shutdown_minutes"] <= 240):
         raise SettingsError("Автовимкнення має бути від 0 до 240 хвилин.")
+    ranges = {
+        "cpu_ceiling_pct": (30, 95), "gpu_ceiling_pct": (30, 95),
+        "cpu_share_gpu_pct": (10, 100), "cpu_share_hybrid_pct": (10, 100),
+        "cpu_share_cpu_pct": (10, 100), "emergency_cpu_pct": (50, 100),
+        "emergency_gpu_pct": (50, 100), "emergency_ram_pct": (50, 100),
+        "emergency_samples": (1, 30),
+    }
+    names = {"cpu_ceiling_pct": "Стеля CPU", "gpu_ceiling_pct": "Стеля GPU",
+             "cpu_share_gpu_pct": "Частка CPU для режиму GPU",
+             "cpu_share_hybrid_pct": "Частка CPU для режиму HYBRID",
+             "cpu_share_cpu_pct": "Частка CPU для режиму CPU",
+             "emergency_cpu_pct": "Аварійний поріг CPU",
+             "emergency_gpu_pct": "Аварійний поріг GPU",
+             "emergency_ram_pct": "Аварійний поріг RAM",
+             "emergency_samples": "Кількість послідовних вимірів"}
+    for key, (minimum, maximum) in ranges.items():
+        if key in result and (type(result[key]) is not int or not minimum <= result[key] <= maximum):
+            raise SettingsError(f"{names[key]}: значення має бути від {minimum} до {maximum}.")
+    for key, allowed in {"summary_device": ("auto", "GPU", "HYBRID", "CPU"),
+                         "hq_device": ("auto", "GPU", "CPU")}.items():
+        if key in result and result[key] not in allowed:
+            title = "Пристрій для підсумків" if key == "summary_device" else "Пристрій для якісної транскрипції"
+            raise SettingsError(f"{title}: виберіть один із варіантів {', '.join(allowed)}.")
+    if "llm_threads" in result and (type(result["llm_threads"]) is not int or
+       not 0 <= result["llm_threads"] <= (os.cpu_count() or 1)):
+        raise SettingsError(f"Кількість потоків має бути 0 або від 1 до {os.cpu_count() or 1}.")
+    if "summary_during_live" in result and type(result["summary_during_live"]) is not bool:
+        raise SettingsError("Паралельний підсумок має бути так або ні.")
     return result
 
 
@@ -101,7 +149,10 @@ class SettingsStore:
         self.path = Path(path)
         self.lock = threading.RLock()
         try:
-            values = validate_settings(json.loads(self.path.read_text(encoding="utf-8")))
+            stored = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(stored, dict):
+                stored.pop("live_transcription", None)
+            values = validate_settings(stored)
         except FileNotFoundError:
             values = {}
         except (ValueError, OSError):

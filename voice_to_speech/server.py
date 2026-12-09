@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import threading
 import time
 from urllib.parse import quote
@@ -22,9 +23,13 @@ from urllib.parse import quote
 from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import QueryParams
+from starlette.responses import Response
+from starlette.types import Scope
 
 from . import __version__
-from .config import Config, SettingsError, SettingsStore
+from .config import Config, Settings, SettingsError, SettingsStore
 from .security import LocalOnlyMiddleware
 
 LOG = logging.getLogger(__name__)
@@ -34,6 +39,97 @@ MAX_UPLOAD = 2 * 1024 * 1024 * 1024
 MAX_SUMMARY_UPLOAD = 20 * 1024 * 1024
 SUMMARY_FILES = {"transcript_hq.txt", "transcript.txt", "transcript_hq.srt", "summary_input.txt", "summary_input.srt", "summary_input.md"}
 FILE_LABELS = {"transcript.txt": "Транскрипція", "transcript.srt": "Субтитри", "transcript_hq.txt": "Якісна транскрипція", "transcript_hq.partial.txt": "Часткова якісна транскрипція", "transcript_hq.srt": "Якісні субтитри", "system.wav": "Системний звук", "microphone.wav": "Мікрофон", "summary.md": "Підсумок зустрічі", "summary_source.txt": "Текст без дублів", "summary_input.txt": "Вхідний текст", "summary_input.srt": "Вхідний текст", "summary_input.md": "Вхідний текст"}
+_DOWNLOAD_NAMES = {
+    "transcript.txt": "transcript.txt",
+    "transcript.srt": "subtitles.srt",
+    "transcript_hq.txt": "transcript_hq.txt",
+    "transcript_hq.srt": "subtitles_hq.srt",
+    "transcript_hq.partial.txt": "transcript_hq_partial.txt",
+    "summary.md": "summary.md",
+    "summary_source.txt": "summary_source.txt",
+    "system.wav": "system.wav",
+    "microphone.wav": "microphone.wav",
+}
+_CYRILLIC = dict(zip(
+    "абвгґдежзиіїйклмнопрстуфхцчшщьюяєыэъё",
+    ("a", "b", "v", "h", "g", "d", "e", "zh", "z", "y", "i", "i", "i",
+     "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "kh", "ts",
+     "ch", "sh", "shch", "", "iu", "ia", "ie", "y", "e", "", "io"),
+    strict=True,
+))
+_INITIAL_CYRILLIC = {"є": "ye", "ї": "yi", "й": "y", "ю": "yu", "я": "ya", "ё": "yo"}
+_SESSION_DATE = re.compile(r"^(meeting|upload|summary)_(\d{4}-\d{2}-\d{2})(?:_(\d{2}-\d{2}))?", re.ASCII)
+
+
+def _sanitize_download_stem(stem: str) -> str:
+    parts = []
+    at_word_start = True
+    previous = ""
+    for char in stem:
+        lower = char.lower()
+        if lower in _CYRILLIC:
+            latin = _CYRILLIC[lower]
+            if at_word_start:
+                latin = _INITIAL_CYRILLIC.get(lower, latin)
+            elif previous == "з" and lower == "г":
+                latin = "gh"
+            parts.append(latin.capitalize() if char.isupper() else latin)
+        elif char not in "'’ʼ":
+            parts.append(char)
+        if char not in "'’ʼ":
+            at_word_start = not char.isalnum()
+            previous = lower
+    return re.sub(r"[^A-Za-z0-9-]+", "_", "".join(parts)).strip("_-")[:60].rstrip("_-")
+
+
+def download_name(session_id: str, meta: object, filename: str) -> str:
+    """Return a friendly name for a recognized recording artifact."""
+    kind = _DOWNLOAD_NAMES.get(filename)
+    if kind is None:
+        match = re.fullmatch(r"(original|summary_input)\.([A-Za-z0-9]+)", filename)
+        if not match:
+            return filename
+        prefix, extension = match.groups()
+        kind = f"{'input' if prefix == 'summary_input' else prefix}.{extension}"
+
+    stamp = _SESSION_DATE.match(session_id)
+    fallback = stamp[2] if stamp else _sanitize_download_stem(session_id) or "recording"
+    stem = ""
+    if session_id.startswith("meeting_") and stamp and stamp[3]:
+        stem = f"meeting_{stamp[2]}_{stamp[3]}"
+    elif session_id.startswith(("upload_", "summary_")) and isinstance(meta, dict):
+        original = meta.get("original_filename")
+        if isinstance(original, str):
+            stem = _sanitize_download_stem(Path(original).stem)
+    return f"{stem or fallback}_{kind}"
+
+
+def _read_recording_meta(folder: Path) -> dict:
+    path = folder / "meta.json"
+    try:
+        if folder.is_symlink() or path.is_symlink() or not path.is_file():
+            return {}
+        meta = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
+
+
+class RecordingFiles(StaticFiles):
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if isinstance(response, FileResponse) and QueryParams(scope["query_string"]).get("download") == "1":
+            parts = Path(path).parts
+            name = Path(path).name
+            if len(parts) == 2 and SESSION_RE.fullmatch(parts[0]):
+                session_id, filename = parts
+                meta = await run_in_threadpool(_read_recording_meta, Path(self.directory) / session_id)
+                name = download_name(session_id, meta, filename)
+            ascii_name = re.sub(r'[^\x20-\x7e]|["\\]', "_", name)
+            response.headers["Content-Disposition"] = (
+                f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(name, safe="")}'
+            )
+        return response
 
 
 def socket_activation_fd(env: dict[str, str], pid: int) -> int | None:
@@ -46,20 +142,98 @@ def socket_activation_fd(env: dict[str, str], pid: int) -> int | None:
     return None
 
 
-def power_status(root: Path = Path("/sys/class/power_supply")) -> dict:
-    on_ac = None
-    battery_percent = None
-    try:
-        for item in root.iterdir():
-            kind = (item / "type").read_text().strip()
-            if kind == "Mains":
-                on_ac = (item / "online").read_text().strip() == "1"
-            elif kind == "Battery":
-                battery_percent = int((item / "capacity").read_text().strip())
-    except (OSError, ValueError):
-        pass
-    return {"on_ac": on_ac, "battery_percent": battery_percent}
+_POWER_CACHE_SECONDS = 10.0
+_POWER_CACHE_LIMIT = 16
+_POWER_STATUS_LOCK = threading.Lock()
+_POWER_STATUS_CACHE: dict[tuple, tuple[float, dict]] = {}
+_POWER_PROFILES = {"power-saver", "balanced", "performance"}
 
+
+def _read_power_attribute(path: Path) -> str | None:
+    try:
+        return path.read_text().strip()
+    except (OSError, UnicodeError):
+        return None
+
+
+_GDBUS_PROFILE = ["gdbus", "call", "--system", "--dest", "net.hadess.PowerProfiles",
+                  "--object-path", "/net/hadess/PowerProfiles",
+                  "--method", "org.freedesktop.DBus.Properties.Get", "net.hadess.PowerProfiles", "ActiveProfile"]
+
+
+def _read_power_profile(profile_path: Path, runner) -> str | None:
+    # gdbus is a small C client; powerprofilesctl starts a Python interpreter, so it is only the fallback.
+    for command in (_GDBUS_PROFILE, ["powerprofilesctl", "get"]):
+        try:
+            result = runner(command, capture_output=True, text=True, timeout=1)
+            profile = result.stdout.strip()
+            if command is _GDBUS_PROFILE:
+                match = re.search(r"'([a-z-]+)'", profile)
+                profile = match[1] if match else ""
+            if result.returncode == 0 and profile in _POWER_PROFILES:
+                return profile
+        except (OSError, subprocess.SubprocessError, UnicodeError):
+            pass
+
+    profile = _read_power_attribute(profile_path)
+    if profile in {"low-power", "quiet"}:
+        return "power-saver"
+    return profile if profile in _POWER_PROFILES else None
+
+
+def power_status(
+    root: Path = Path("/sys/class/power_supply"),
+    *,
+    profile_path: Path = Path("/sys/firmware/acpi/platform_profile"),
+    runner=None,
+    clock=None,
+) -> dict:
+    runner = subprocess.run if runner is None else runner
+    clock = time.monotonic if clock is None else clock
+    key = (root, profile_path, runner, clock)
+    with _POWER_STATUS_LOCK:
+        now = clock()
+        cached = _POWER_STATUS_CACHE.get(key)
+        if cached is not None and 0 <= now - cached[0] < _POWER_CACHE_SECONDS:
+            return cached[1].copy()
+
+        on_ac = None
+        battery_percent = None
+        discharging = False
+        try:
+            supplies = sorted(root.iterdir())
+        except OSError:
+            supplies = []
+
+        for item in supplies:
+            kind = _read_power_attribute(item / "type")
+            if kind == "Mains":
+                online = _read_power_attribute(item / "online")
+                if online in {"0", "1"}:
+                    on_ac = online == "1" or on_ac is True
+            elif kind == "Battery":
+                if _read_power_attribute(item / "status") == "Discharging":
+                    discharging = True
+                if battery_percent is None:
+                    try:
+                        capacity = int(_read_power_attribute(item / "capacity") or "")
+                    except ValueError:
+                        continue
+                    if 0 <= capacity <= 100:
+                        battery_percent = capacity
+
+        profile = _read_power_profile(profile_path, runner)
+        status = {
+            "on_ac": on_ac,
+            "battery_percent": battery_percent,
+            "profile": profile,
+            "discharging": discharging,
+            "low_power": profile == "power-saver" or discharging,
+        }
+        if key not in _POWER_STATUS_CACHE and len(_POWER_STATUS_CACHE) >= _POWER_CACHE_LIMIT:
+            del _POWER_STATUS_CACHE[next(iter(_POWER_STATUS_CACHE))]
+        _POWER_STATUS_CACHE[key] = (clock(), status)
+        return status.copy()
 
 def safe_session_path(recordings: Path, session_id: str) -> Path:
     if not SESSION_RE.fullmatch(session_id):
@@ -74,7 +248,7 @@ def safe_session_path(recordings: Path, session_id: str) -> Path:
     return path
 
 
-def create_app(config: Config | None = None, engine=None, capture_factory=None, segmenter_factory=None, *, open_browser: bool = False, summary_server_factory=None, sleep_guard=None) -> FastAPI:
+def create_app(config: Config | None = None, engine=None, capture_factory=None, segmenter_factory=None, *, open_browser: bool = False, summary_server_factory=None, sleep_guard=None, governor=None) -> FastAPI:
     config = config or Config()
     config.recordings.mkdir(parents=True, exist_ok=True)
     settings = SettingsStore(config.settings_path)
@@ -83,10 +257,11 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
         engine = ModelManager(config.models)
     from .jobs import JobQueue
     from .live import LiveSession
-    from .summary import SummaryManager
+    from .summary import LlamaServer, SummaryManager
     from .engine import trim_memory
     from .guard import SleepGuard, gpu_memory, DESKTOP_RESERVE_MB
     from .audio import CaptureSource, list_sources
+    from .resources import Governor
 
     class State:
         pass
@@ -107,6 +282,12 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
     state.engine = engine
     state.config = config
     state.sleep_guard = sleep_guard if sleep_guard is not None else SleepGuard()
+    state.processing = {"enabled": False, "auto": True}
+    state.preload_pending = False
+    state.llama_server = None
+    processing_lock = threading.RLock()
+    model_lock = threading.RLock()
+    settings_update_lock = asyncio.Lock()
 
     async def offload(fn, *args, **kwargs):
         loop = asyncio.get_running_loop()
@@ -127,48 +308,110 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     def broadcast(event: dict):
         loop = state.loop
-        if loop is not None and loop.is_running():
-            if event.get("type") in ("status", "job", "backlog"):
-                loop.call_soon_threadsafe(update_sleep_guard)
-            if event.get("type") == "status":
-                event = {"type": "status", **status()}
+        if loop is None or not loop.is_running():
+            return
+        kind = event.get("type")
+        # Never build status() in the caller's thread: workers call this while holding
+        # their own queue lock, and status() takes the other queues' locks, so two
+        # workers notifying at once deadlocked the whole server. publish_status()
+        # builds it off the event loop.
+        if kind in ("status", "job", "backlog"):
+            loop.call_soon_threadsafe(update_sleep_guard)
+        if kind != "status":
             asyncio.run_coroutine_threadsafe(send_event(event), loop)
-            if event.get("type") in ("job", "backlog"):
-                asyncio.run_coroutine_threadsafe(send_event({"type": "status", **status()}), loop)
+        if kind in ("status", "job", "backlog"):
+            asyncio.run_coroutine_threadsafe(publish_status(), loop)
 
+    def require_processing():
+        if not state.processing["enabled"]:
+            raise HTTPException(409, "Обробку вимкнено. Увімкніть обробку для транскрипції та підсумків.")
+
+    def processing_call(fn, *args):
+        # Serialize admission with disabling, including calls from auto-HQ's thread.
+        with processing_lock:
+            require_processing()
+            return fn(*args)
+
+    def auto_hq(session_id):
+        with processing_lock:
+            if state.processing["enabled"] and not state.exiting:
+                return state.jobs.enqueue_session_hq(session_id)
+
+    def live_snapshot():
+        return state.live.snapshot() if hasattr(state, "live") else {"active": False, "finishing": False}
+
+    # One background slot + a dynamic CPU/GPU ceiling shared by both queues (no resource gates).
+    state.governor = governor if governor is not None else Governor(
+        session_state=live_snapshot, log_path=config.data_dir / "logs" / "resources.log", settings_store=settings)
+    if hasattr(state.governor, "settings_store"):
+        state.governor.settings_store = settings
     state.jobs = JobQueue(config.recordings, settings, engine, broadcast=broadcast,
-                          live_state=lambda: state.live.snapshot() if hasattr(state, "live") else
-                          {"active": False, "finishing": False})
+                          live_state=live_snapshot, governor=state.governor)
     state.live = LiveSession(config.recordings, settings, engine,
                              capture_factory=capture_factory or CaptureSource,
                              segmenter_factory=segmenter_factory,
                              broadcast=broadcast,
-                             enqueue_hq=state.jobs.enqueue_session_hq)
+                             enqueue_hq=auto_hq)
 
     def gpu_busy() -> str | None:
         live = state.live.snapshot()
-        if live.get("active") or live.get("finishing"):
+        # Record-only sessions use no GPU; the governor only throttles background CPU for them.
+        if (live.get("active") or live.get("finishing")) and live.get("mode") != "record":
             return "Очікує завершення запису"
-        counts = state.jobs.counts()
-        if counts.get("queued") or counts.get("running"):
+        # Queued transcriptions wait for the shared slot this summary holds; only a running one matters.
+        if state.jobs.counts().get("running"):
             return "Очікує завершення транскрипції"
         return None
 
     def gpu_release():
-        states = getattr(engine, "states", None)
-        unload = getattr(engine, "unload", None)
-        if callable(states) and callable(unload):
-            for name in tuple(states()):
-                unload(name)
-        trim_memory()
+        with model_lock, state.jobs._condition:
+            if state.jobs.counts().get("running"):
+                return False
+            # The idle file queue keeps a separate reference to its last model.
+            state.jobs._file_handle = None
+            state.jobs._file_requested = None
+            state.jobs._last_file_use = None
+            states = getattr(engine, "states", None)
+            unload = getattr(engine, "unload", None)
+            if callable(states) and callable(unload):
+                for name in tuple(states()):
+                    unload(name)
+            trim_memory()
+            return True
 
-    summary_options = {} if summary_server_factory is None else {"server_factory": summary_server_factory}
-    state.summary = SummaryManager(config.recordings, config, broadcast, gpu_busy, gpu_release, **summary_options)
+    def tracked_summary_server(*args, **kwargs):
+        # SummaryManager owns one worker and normally stops this on context exit.
+        # Retain the last instance so disabling also releases any idle server.
+        state.llama_server = (summary_server_factory or LlamaServer)(*args, **kwargs)
+        return state.llama_server
+
+    state.summary = SummaryManager(config.recordings, config, broadcast, gpu_busy, gpu_release,
+                                   server_factory=tracked_summary_server, governor=state.governor,
+                                   settings_store=settings)
 
     def busy() -> bool:
         session = state.live.snapshot()
         counts = state.jobs.counts()
         return bool(session.get("active") or session.get("finishing") or counts.get("queued") or counts.get("running") or state.summary.busy())
+
+    def recording_only() -> bool:
+        session = state.live.snapshot()
+        return session.get("mode") == "record" and bool(session.get("active") or session.get("finishing"))
+
+    def set_processing(enabled):
+        with processing_lock:
+            if not enabled and busy():
+                raise HTTPException(409, "Є активний запис або задачі. Завершіть їх перед вимкненням обробки.")
+            state.processing = {"enabled": enabled, "auto": False}
+            if not enabled:
+                state.preload_pending = False
+                # Wait for an in-flight preload, then release its result too.
+                with model_lock:
+                    if state.llama_server is not None:
+                        state.llama_server.stop()
+                        state.llama_server = None
+                    gpu_release()
+            return dict(state.processing)
 
     def update_sleep_guard():
         state.sleep_guard.update(busy())
@@ -189,7 +432,8 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
                            "uptime_s": round(time.monotonic() - state.started), "idle_shutdown_in_s": idle_in},
                 "models": model_states, "session": state.live.snapshot(), "jobs": state.jobs.counts(),
                 "summary_jobs": state.summary.counts(),
-                "power": power_status(), "sleep_guard": state.sleep_guard.state()}
+                "power": power_status(), "processing": dict(state.processing),
+                "sleep_guard": state.sleep_guard.state(), "resources": state.governor.snapshot()}
 
     async def publish_status():
         await send_event({"type": "status", **(await offload(status))})
@@ -209,15 +453,29 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
                 if state.uvicorn_server is not None:
                     state.uvicorn_server.should_exit = True
                 break
+            if state.preload_pending:
+                schedule_preload()
 
-    def preload_live_model():
-        name = settings.snapshot().live_model
-        try:
-            engine.get(name)
-        except Exception as exc:
-            LOG.error("Не вдалося завантажити модель: %s", exc)
-            broadcast({"type": "log", "level": "error", "text": str(exc)})
-        broadcast({"type": "status", **status()})
+    def preload_live_model(explicit=False):
+        with model_lock:
+            current = settings.snapshot()
+            if not state.processing["enabled"] or state.exiting:
+                return
+            if recording_only() and not explicit:
+                state.preload_pending = True
+                return
+            try:
+                engine.get(current.live_model)
+            except Exception as exc:
+                LOG.error("Не вдалося завантажити модель: %s", exc)
+                broadcast({"type": "log", "level": "error", "text": str(exc)})
+        broadcast({"type": "status"})
+
+    def schedule_preload(explicit=False):
+        enabled = state.processing["enabled"]
+        state.preload_pending = enabled and recording_only() and not explicit
+        if enabled and not state.preload_pending:
+            threading.Thread(target=preload_live_model, args=(explicit,), name="vts-model-load", daemon=True).start()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -226,7 +484,9 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
             os.nice(10)
         except (OSError, AttributeError):
             pass
-        threading.Thread(target=preload_live_model, name="vts-model-load", daemon=True).start()
+        power = await offload(power_status)
+        state.processing = {"enabled": not power["low_power"], "auto": True}
+        schedule_preload()
         state.idle_task = asyncio.create_task(idle_loop())
         if state.open_browser:
             import webbrowser
@@ -244,6 +504,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
             await offload(state.live.shutdown, 25)
             await offload(state.jobs.shutdown, 25)
             await offload(state.summary.shutdown, 25)
+            state.governor.shutdown()
             state.sleep_guard.shutdown()
             state.executor.shutdown(wait=False, cancel_futures=True)
             state.loop = None
@@ -252,7 +513,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
     app.state.vts = state
     app.add_middleware(LocalOnlyMiddleware, port=config.port)
     app.mount("/static", StaticFiles(directory=config.static_dir), name="static")
-    app.mount("/recordings", StaticFiles(directory=config.recordings), name="recordings")
+    app.mount("/recordings", RecordingFiles(directory=config.recordings), name="recordings")
 
     @app.get("/")
     async def index():
@@ -268,25 +529,47 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     @app.get("/api/guard/status")
     async def guard_status():
-        await offload(update_sleep_guard)
-        return {"sleep_guard": state.sleep_guard.state(), "gpu_memory": await offload(gpu_memory),
-                "desktop_reserve_mb": DESKTOP_RESERVE_MB}
+        def read_guard_status():
+            update_sleep_guard()
+            probe = state.processing["enabled"] and not recording_only()
+            return {"sleep_guard": state.sleep_guard.state(), "gpu_memory": gpu_memory() if probe else None,
+                    "desktop_reserve_mb": DESKTOP_RESERVE_MB}
+
+        return await offload(read_guard_status)
+
+    @app.post("/api/processing")
+    async def update_processing(request: Request):
+        try:
+            data = await request.json()
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise HTTPException(422, "Вкажіть enabled: true або false.") from exc
+        if not isinstance(data, dict) or set(data) != {"enabled"} or type(data["enabled"]) is not bool:
+            raise HTTPException(422, "Вкажіть enabled: true або false.")
+        async with settings_update_lock:
+            value = await offload(set_processing, data["enabled"])
+            if data["enabled"]:
+                schedule_preload(explicit=True)
+        touch()
+        await publish_status()
+        return value
 
     @app.get("/api/settings")
     async def get_settings():
-        return asdict(settings.snapshot())
+        return {**asdict(settings.snapshot()), "_defaults": asdict(Settings()),
+                "_max_cpu_count": os.cpu_count() or 1}
 
     @app.post("/api/settings")
     async def update_settings(request: Request):
         try:
             patch = await request.json()
-            previous = settings.snapshot()
-            value = await offload(settings.update, patch)
+            async with settings_update_lock:
+                previous = settings.snapshot()
+                value = await offload(settings.update, patch)
+                if value.live_model != previous.live_model:
+                    schedule_preload()
         except (SettingsError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
         touch()
-        if value.live_model != previous.live_model:
-            threading.Thread(target=preload_live_model, daemon=True).start()
         if (value.system_source != previous.system_source or value.mic_source != previous.mic_source):
             current = state.live.snapshot()
             if current.get("active"):
@@ -304,15 +587,33 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
         system, mic = data.get("system", True), data.get("mic", False)
         if type(system) is not bool or type(mic) is not bool:
             raise HTTPException(422, "Джерела мають бути так або ні.")
-        session_id, started = await offload(state.live.start, system, mic)
+        mode = data.get("mode", "live")
+        if mode not in ("record", "live"):
+            raise HTTPException(422, "Режим має бути record або live.")
+
+        def start():
+            with processing_lock:
+                if mode == "live" and not state.processing["enabled"]:
+                    raise HTTPException(409, "Обробку вимкнено. Увімкніть обробку або виберіть «Записати аудіо».")
+                if state.live.snapshot().get("active"):
+                    return (*state.live.start(system, mic, mode=mode), None)
+                # Live transcription always runs when processing is enabled; background work is throttled.
+                return (*state.live.start(system, mic, mode=mode), None)
+
+        async with settings_update_lock:
+            session_id, started, notice = await offload(start)
+        if notice:
+            broadcast({"type": "log", "level": "warning", "text": notice})
         touch()
         await publish_status()
-        return {"session_id": session_id, "started": started}
+        return {"session_id": session_id, "started": started, "notice": notice}
 
     @app.post("/api/session/stop")
     async def stop_session():
         session_id, stopped = await offload(state.live.stop)
         touch()
+        if state.preload_pending:
+            schedule_preload()
         await publish_status()
         return {"session_id": session_id, "stopped": stopped}
 
@@ -334,11 +635,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
             for folder in sorted(config.recordings.iterdir(), key=lambda p: p.name.split("_", 1)[-1], reverse=True):
                 if not folder.is_dir() or not SESSION_RE.fullmatch(folder.name) or folder.is_symlink():
                     continue
-                meta_path = folder / "meta.json"
-                try:
-                    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-                except (OSError, ValueError):
-                    meta = {}
+                meta = _read_recording_meta(folder)
                 files = []
                 for path in sorted(folder.iterdir()):
                     if not path.is_file() or path.is_symlink():
@@ -349,7 +646,8 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
                     if path.suffix == ".wav" and size <= 44:
                         continue
                     files.append({"name": path.name, "label": FILE_LABELS.get(path.name, "Початковий файл"),
-                                  "url": f"/recordings/{quote(folder.name)}/{quote(path.name)}", "size": size})
+                                  "url": f"/recordings/{quote(folder.name)}/{quote(path.name)}", "size": size,
+                                  "download_name": download_name(folder.name, meta, path.name)})
                 items.append({"id": folder.name, "kind": folder.name.split("_", 1)[0],
                               "meta": meta, "files": files})
             return items
@@ -372,6 +670,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     @app.post("/api/jobs/upload", status_code=202)
     async def upload(file: UploadFile):
+        require_processing()
         filename = Path(file.filename or "").name
         extension = Path(filename).suffix.lower()
         if extension not in ALLOWED_EXTENSIONS:
@@ -395,7 +694,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
             meta = {"id": session_id, "kind": "upload", "original_filename": filename,
                     "created_at": datetime.now().isoformat()}
             await offload((folder / "meta.json").write_text, json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
-            job = await offload(state.jobs.enqueue_upload, session_id, destination, filename)
+            job = await offload(processing_call, state.jobs.enqueue_upload, session_id, destination, filename)
             queued = True
             touch()
             await publish_status()
@@ -409,10 +708,11 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     @app.post("/api/jobs/session/{session_id}", status_code=202)
     async def hq_session(session_id: str):
+        require_processing()
         path = safe_session_path(config.recordings, session_id)
         if not session_id.startswith("meeting_") or not path.is_dir():
             raise HTTPException(404, "Сесію не знайдено.")
-        job = await offload(state.jobs.enqueue_session_hq, session_id)
+        job = await offload(processing_call, state.jobs.enqueue_session_hq, session_id)
         touch()
         await publish_status()
         return {"job": job}
@@ -424,13 +724,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
             for folder in config.recordings.iterdir():
                 if not SESSION_RE.fullmatch(folder.name) or not folder.is_dir() or folder.is_symlink():
                     continue
-                meta_path = folder / "meta.json"
-                try:
-                    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() and not meta_path.is_symlink() else {}
-                    if not isinstance(meta, dict):
-                        meta = {}
-                except (OSError, ValueError):
-                    meta = {}
+                meta = _read_recording_meta(folder)
                 for name in SUMMARY_FILES:
                     if name.startswith("summary_input.") and not folder.name.startswith("summary_"):
                         continue
@@ -440,6 +734,9 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
                     stat = path.stat()
                     sources.append({"session_id": folder.name, "file": name,
                                     "label": f"{folder.name} · {FILE_LABELS[name]}", "size": stat.st_size,
+                                    "download_name": download_name(folder.name, meta, name),
+                                    "summary_download_name": download_name(folder.name, meta, "summary.md"),
+                                    "summary_source_download_name": download_name(folder.name, meta, "summary_source.txt"),
                                     "modified": datetime.fromtimestamp(stat.st_mtime).astimezone().isoformat(),
                                     "has_summary": (folder / "summary.md").is_file(),
                                     "has_summary_source": (folder / "summary_source.txt").is_file(),
@@ -451,6 +748,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     @app.post("/api/jobs/summary", status_code=202)
     async def enqueue_summary(request: Request):
+        require_processing()
         try:
             data = await request.json()
         except (ValueError, UnicodeDecodeError) as exc:
@@ -467,7 +765,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
         if source.is_symlink():
             raise HTTPException(400, "Некоректний файл підсумку.")
         try:
-            job = await offload(state.summary.enqueue, session_id, filename)
+            job = await offload(processing_call, state.summary.enqueue, session_id, filename)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         except FileNotFoundError as exc:
@@ -478,6 +776,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     @app.post("/api/jobs/summary/upload", status_code=202)
     async def upload_summary(file: UploadFile):
+        require_processing()
         filename = Path(file.filename or "").name
         extension = Path(filename).suffix.lower()
         if extension not in {".txt", ".srt", ".md"}:
@@ -509,7 +808,7 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
                 await offload(out.close)
             meta = {"kind": "summary", "original_filename": filename, "created_at": datetime.now().astimezone().isoformat()}
             await offload((folder / "meta.json").write_text, json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
-            job = await offload(state.summary.enqueue, session_id, destination.name)
+            job = await offload(processing_call, state.summary.enqueue, session_id, destination.name)
             queued = True
             touch()
             await publish_status()
@@ -539,8 +838,9 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     @app.post("/api/jobs/{job_id}/resume", status_code=202)
     async def resume_job(job_id: str):
+        require_processing()
         try:
-            job = await offload(state.summary.resume if state.summary.owns(job_id) else state.jobs.resume_job, job_id)
+            job = await offload(processing_call, state.summary.resume if state.summary.owns(job_id) else state.jobs.resume_job, job_id)
         except ValueError as exc:
             raise HTTPException(400 if state.summary.owns(job_id) else 422, str(exc)) from exc
         except RuntimeError as exc:
@@ -553,11 +853,12 @@ def create_app(config: Config | None = None, engine=None, capture_factory=None, 
 
     @app.post("/api/sessions/{session_id}/resume", status_code=202)
     async def resume_session(session_id: str):
+        require_processing()
         path = safe_session_path(config.recordings, session_id)
         if not path.is_dir():
             raise HTTPException(404, "Сесію не знайдено.")
         try:
-            job = await offload(state.jobs.resume_session, session_id)
+            job = await offload(processing_call, state.jobs.resume_session, session_id)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except RuntimeError as exc:

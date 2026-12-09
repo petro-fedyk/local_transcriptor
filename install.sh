@@ -52,19 +52,12 @@ Environment=$(unit_quote "LD_LIBRARY_PATH=$LD_PATH")
 Environment="HF_HUB_OFFLINE=1"
 Environment=$(unit_quote "VTS_DATA_DIR=$DATA")
 Environment="PYTHONUNBUFFERED=1"
-Nice=10
-CPUWeight=40
-IOWeight=40
-MemoryHigh=7G
-MemoryMax=9G
-MemorySwapMax=2G
-OOMScoreAdjust=500
-TasksMax=512
-ManagedOOMMemoryPressure=kill
 Restart=on-failure
 RestartSec=3
-TimeoutStopSec=30
 EOF
+# Priority, memory, OOM and stop limits live in one drop-in (re-apply later with: vts limits).
+mkdir -p -- "$HOME/.config/systemd/user/voice-to-speech.service.d"
+install -m 0644 -- "$ROOT/systemd/limits.conf" "$HOME/.config/systemd/user/voice-to-speech.service.d/limits.conf"
 # Desktop Exec quoting differs from shell quoting; escape its reserved characters.
 DESKTOP_EXEC="${ROOT//\\/\\\\}/bin/vts"
 DESKTOP_EXEC="${DESKTOP_EXEC//\"/\\\"}"

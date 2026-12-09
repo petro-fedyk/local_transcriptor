@@ -1,4 +1,4 @@
-"""Capture sessions with one independent transcription worker per session."""
+"""Capture sessions with optional live transcription."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -33,9 +33,6 @@ class LiveSession:
         if capture_factory is None:
             from .audio import CaptureSource
             capture_factory = CaptureSource
-        if segmenter_factory is None:
-            from .segmenter import StreamingSegmenter
-            segmenter_factory = StreamingSegmenter
         self.capture_factory = capture_factory
         self.segmenter_factory = segmenter_factory
         self.broadcast = broadcast
@@ -54,13 +51,15 @@ class LiveSession:
         with self._lock:
             s = self._session
             if s is None:
-                return {"active": False, "finishing": False, "id": None,
+                return {"active": False, "finishing": False, "id": None, "mode": None,
                         "sources": {"system": False, "mic": False}, "started_at": None, "backlog": 0}
             return {"active": s["active"], "finishing": s["finishing"], "id": s["id"],
                     "sources": dict(s["sources"]), "started_at": s["meta"]["started_at"],
-                    "backlog": s["queue"].qsize()}
+                    "mode": s["meta"]["mode"], "backlog": s["queue"].qsize() if s["queue"] is not None else 0}
 
-    def start(self, system=True, mic=False):
+    def start(self, system=True, mic=False, mode="live"):
+        if mode not in ("live", "record"):
+            raise ValueError("Режим запису має бути live або record.")
         with self._lock:
             if self._session and (self._session["active"] or self._session["finishing"]):
                 return self._session["id"], False
@@ -73,18 +72,19 @@ class LiveSession:
             settings = self.settings_store.snapshot()
             meta = {"id": sid, "started_at": now.isoformat(), "ended_at": None,
                     "sources": {"system": bool(system), "mic": bool(mic)},
-                    "live_model": settings.live_model, "language": settings.language}
+                    "mode": mode, "live_model": settings.live_model, "language": settings.language}
             (folder / "transcript.txt").write_text(f"Транскрипція: {now:%Y-%m-%d %H:%M:%S}\n\n", encoding="utf-8")
             s = {"id": sid, "folder": folder, "meta": meta, "active": True, "finishing": False,
                  "sources": dict(meta["sources"]), "captures": {}, "segmenters": {}, "wavs": {},
-                 "frames": {}, "queue": queue.Queue(), "mono_start": time.monotonic(),
+                 "frames": {}, "queue": queue.Queue() if mode == "live" else None, "mono_start": time.monotonic(),
                  "recent": {"system": "", "mic": ""}, "echo": EchoDeduper(), "backlog": -1,
                  "warned": False, "worker": None}
             self._session = s
             self._write_meta(s)
-            worker = threading.Thread(target=self._worker, args=(s,), name="vts-live", daemon=True)
-            s["worker"] = worker
-            worker.start()
+            if mode == "live":
+                worker = threading.Thread(target=self._worker, args=(s,), name="vts-live", daemon=True)
+                s["worker"] = worker
+                worker.start()
         self.set_sources(system, mic)
         self._emit({"type": "status"})
         return sid, True
@@ -179,9 +179,20 @@ class LiveSession:
             wav.writeframes((np.clip(data, -1, 1) * 32767).astype("<i2").tobytes())
             raw.flush()
             s["frames"][source] += len(data)
+            windows = np.arange(0, len(data), 800)
+            peaks = np.maximum.reduceat(np.abs(data), windows)
+            peaks = np.nan_to_num(np.clip(peaks, 0, 1), nan=0)
+            self._emit({"type": "level", "session_id": s["id"], "source": source,
+                        "peaks": np.round(peaks.astype(np.float64), 3).tolist()})
+            if s["meta"]["mode"] == "record":
+                return
             segmenter = s["segmenters"].get(source)
             if segmenter is None:
-                segmenter = self.segmenter_factory()
+                factory = self.segmenter_factory
+                if factory is None:
+                    from .segmenter import StreamingSegmenter
+                    factory = StreamingSegmenter
+                segmenter = factory()
                 s["segmenters"][source] = segmenter
             self._enqueue(s, source, segmenter.push(data, offset))
 
@@ -198,11 +209,23 @@ class LiveSession:
         for capture in captures:
             capture.stop()
         with self._lock:
-            for source, segmenter in s["segmenters"].items():
-                self._enqueue(s, source, segmenter.flush())
-            s["queue"].put(None)
+            if s["meta"]["mode"] == "record":
+                self._finish(s)
+            else:
+                for source, segmenter in s["segmenters"].items():
+                    self._enqueue(s, source, segmenter.flush())
+                s["queue"].put(None)
         self._emit({"type": "status"})
         return s["id"], True
+
+    def _finish(self, s):
+        for wav, raw in s["wavs"].values():
+            wav.close()
+            raw.close()
+        s["wavs"].clear()
+        s["meta"]["ended_at"] = datetime.now().astimezone().isoformat()
+        self._write_meta(s)
+        s["finishing"] = False
 
     def _worker(self, s):
         handle = None
@@ -266,13 +289,7 @@ class LiveSession:
                         self._emit({"type": "log", "level": "warning", "text": "Черга транскрипції на CPU зростає. Виправте CUDA для швидшої роботи."})
         finally:
             with self._lock:
-                for wav, raw in s["wavs"].values():
-                    wav.close()
-                    raw.close()
-                s["wavs"].clear()
-                s["meta"]["ended_at"] = datetime.now().astimezone().isoformat()
-                self._write_meta(s)
-                s["finishing"] = False
+                self._finish(s)
             trim_memory()
             self._emit({"type": "status"})
             if self.settings_store.snapshot().auto_hq and self.enqueue_hq is not None and not self._closed:

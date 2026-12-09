@@ -5,8 +5,11 @@ os.environ.setdefault('HF_HUB_OFFLINE', '1')
 os.environ.setdefault('HF_HUB_DISABLE_TELEMETRY', '1')
 import ctypes
 import gc
+import tempfile
 import threading
+from types import SimpleNamespace
 import warnings
+import wave
 from pathlib import Path
 from dataclasses import dataclass, field
 import numpy as np
@@ -23,7 +26,7 @@ def _preload_cuda():
             if directory.is_dir():
                 dirs.append(str(directory.resolve()))
     os.environ['LD_LIBRARY_PATH'] = ':'.join(dict.fromkeys(dirs + [os.environ.get('LD_LIBRARY_PATH', '')]))
-    for filename in ('libcublas.so.12', 'libcublasLt.so.12', 'libcudnn.so.9'):
+    for filename in ('libcudart.so.12', 'libcublas.so.12', 'libcublasLt.so.12', 'libcudnn.so.9'):
         for directory in dirs:
             path = Path(directory) / filename
             if path.is_file():
@@ -82,6 +85,8 @@ class ModelHandle:
     lock: object = field(default_factory=threading.RLock)
 
 class ModelManager:
+    cpu_threads = 4  # CPU threads at load time; the file queue lowers it for GPU-backed jobs
+
     def __init__(self, models_dir=None, device='auto'):
         self.models_dir = Path(models_dir or '~/.local/share/voice-to-speech/models').expanduser()
         self.device = device
@@ -122,7 +127,7 @@ class ModelManager:
         if WhisperModel is None:
             raise RuntimeError('faster-whisper недоступний')
         return WhisperModel(source, device=device, compute_type='int8_float16' if device == 'cuda' else 'int8',
-                            cpu_threads=4, num_workers=1, local_files_only=True)
+                            cpu_threads=self.cpu_threads, num_workers=1, local_files_only=True)
 
     def _cuda_has_headroom(self, name):
         memory = guard.gpu_memory()
@@ -130,7 +135,7 @@ class ModelManager:
             return True
         # CUDA uses int8_float16 here, roughly half a float16 model's VRAM.
         estimate = {'large-v3-turbo': 1700, 'large-v3': 3200}.get(name, 3200) // 2
-        if memory['free_mb'] - estimate >= guard.DESKTOP_RESERVE_MB:
+        if memory['free_mb'] - estimate >= guard.required_free_vram_mb(memory['total_mb']):
             return True
         self._cuda_hint = 'Недостатньо відеопам’яті з запасом для робочого столу — модель запущено на CPU.'
         warnings.warn(self._cuda_hint, RuntimeWarning)
@@ -144,7 +149,7 @@ class ModelManager:
             if key in self._handles:
                 return self._handles[key]
             target = device or self._device()
-            if target == 'cuda' and not self._cuda_has_headroom(name):
+            if target == 'cuda' and device is None and not self._cuda_has_headroom(name):
                 target = 'cpu'
             shared_key = name if device is not None else f'{name}@cpu'
             shared = self._handles.get(shared_key)
@@ -253,6 +258,10 @@ class TranscriptResult:
 _OPTIONS = dict(beam_size=5, best_of=5, patience=1.0, temperature=(0,.2,.4,.6,.8,1),
     compression_ratio_threshold=2.4, log_prob_threshold=-1.0, no_speech_threshold=.6)
 
+# Keep file inference memory bounded regardless of recording duration.
+FILE_WINDOW_S = 600
+FILE_WINDOW_OVERLAP_S = 2
+
 def build_prompt(language, text=None):
     styles = {
         'uk': 'Добре, домовились. Тоді зробимо так, як обговорювали, — і перевіримо результат.',
@@ -276,26 +285,123 @@ def transcribe_live(handle, audio, language=None, prompt=None):
     return TranscriptResult(' '.join(text for _,text in accepted), getattr(info, 'language', language),
         [{'start':s.start, 'end':s.end, 'text':text} for s,text in accepted])
 
-def transcribe_file(handle, audio_path, language=None, glossary=None, clip_timestamps=None):
-    clip_options = {'clip_timestamps': clip_timestamps} if clip_timestamps is not None else {}
-    with handle.lock:
-        segments, info = handle.model.transcribe(str(audio_path), language=language, initial_prompt=build_prompt(language, glossary),
-            condition_on_previous_text=True, vad_filter=True,
-            vad_parameters={'min_silence_duration_ms':500, 'speech_pad_ms':400}, **clip_options, **_OPTIONS)
-        iterator = iter(segments)
+def _to_16k_wav(source):
+    """Return (wav_path, temporary_path), transcoding non PCM16 mono WAVs once."""
     try:
-        while True:
-            with handle.lock:
+        with wave.open(str(source), 'rb') as audio:
+            if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate(), audio.getcomptype()) == (1, 2, 16000, 'NONE'):
+                return Path(source), None
+    except (OSError, EOFError, wave.Error):
+        pass
+
+    # PyAV is installed with faster-whisper. Decode incrementally to a disk WAV,
+    # so compressed uploads and unusual WAV formats do not create a full-size array.
+    import av
+    fd, name = tempfile.mkstemp(prefix='.vts-audio-', suffix='.wav', dir=str(Path(source).parent))
+    os.close(fd)
+    try:
+        resampler = av.AudioResampler(format='s16', layout='mono', rate=16000)
+        with wave.open(name, 'wb') as output:
+            output.setnchannels(1)
+            output.setsampwidth(2)
+            output.setframerate(16000)
+            with av.open(str(source)) as container:
+                stream = next(s for s in container.streams if s.type == 'audio')
+                for frame in container.decode(stream):
+                    for converted in resampler.resample(frame):
+                        output.writeframesraw(converted.to_ndarray().tobytes())
+                for converted in resampler.resample(None):
+                    output.writeframesraw(converted.to_ndarray().tobytes())
+        return Path(name), Path(name)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
+def transcribe_file(handle, audio_path, language=None, glossary=None, clip_timestamps=None):
+    # Keep the small path based adapter useful for lightweight callers that
+    # provide virtual paths (the production job queue always supplies a file).
+    if not Path(audio_path).is_file():
+        clip_options = {'clip_timestamps': clip_timestamps} if clip_timestamps is not None else {}
+        with handle.lock:
+            segments, info = handle.model.transcribe(str(audio_path), language=language,
+                initial_prompt=build_prompt(language, glossary), condition_on_previous_text=True,
+                vad_filter=True, vad_parameters={'min_silence_duration_ms':500, 'speech_pad_ms':400},
+                **clip_options, **_OPTIONS)
+            iterator = iter(segments)
+        try:
+            while True:
+                with handle.lock:
+                    try:
+                        segment = next(iterator)
+                    except StopIteration:
+                        return
+                yield segment, info
+        finally:
+            close = getattr(iterator, 'close', None)
+            if close is not None:
+                with handle.lock:
+                    close()
+        return
+    path, temporary = _to_16k_wav(audio_path)
+    start_at = float(clip_timestamps[0]) if clip_timestamps else 0.0
+    prompt_tail = ''
+    committed_end = start_at
+    try:
+        with wave.open(str(path), 'rb') as audio:
+            rate = audio.getframerate()
+            total_duration = audio.getnframes() / rate
+            stride = max(1, FILE_WINDOW_S)
+            window_start = start_at
+            while window_start < total_duration:
+                nominal_end = min(total_duration, window_start + stride)
+                read_end = min(total_duration, nominal_end + FILE_WINDOW_OVERLAP_S)
+                first_frame = int(window_start * rate)
+                frame_count = max(0, int(read_end * rate) - first_frame)
+                audio.setpos(first_frame)
+                samples = np.frombuffer(audio.readframes(frame_count), dtype='<i2').astype(np.float32) / 32768.0
+                prompt = ' '.join(part for part in (glossary, prompt_tail[-200:]) if part)
+                with handle.lock:
+                    segments, info = handle.model.transcribe(samples, language=language,
+                        initial_prompt=build_prompt(language, prompt), condition_on_previous_text=True,
+                        vad_filter=True, vad_parameters={'min_silence_duration_ms':500, 'speech_pad_ms':400}, **_OPTIONS)
+                    iterator = iter(segments)
+                accepted_text = []
+                last_end = committed_end
                 try:
-                    segment = next(iterator)
-                except StopIteration:
-                    return
-            yield segment, info
+                    while True:
+                        with handle.lock:
+                            try:
+                                segment = next(iterator)
+                            except StopIteration:
+                                break
+                        local_start, local_end = float(segment.start), float(segment.end)
+                        absolute_start, absolute_end = local_start + window_start, local_end + window_start
+                        # The overlap belongs to the following window. This both
+                        # prevents duplicate lines and leaves words at cuts intact.
+                        if absolute_start + 1e-6 < committed_end or absolute_start >= nominal_end:
+                            continue
+                        text = str(getattr(segment, 'text', ''))
+                        accepted_text.append(text)
+                        last_end = max(last_end, absolute_end)
+                        yield SimpleNamespace(start=absolute_start, end=absolute_end, text=text), info
+                finally:
+                    close = getattr(iterator, 'close', None)
+                    if close is not None:
+                        with handle.lock:
+                            close()
+                if accepted_text:
+                    prompt_tail = (prompt_tail + ' ' + ' '.join(accepted_text))[-200:]
+                # A segment that started before the cut may run into the overlap;
+                # skip the next window's re-transcription of that same speech.
+                committed_end = max(nominal_end, last_end)
+                del samples
+                if nominal_end >= total_duration:
+                    break
+                window_start += stride
     finally:
-        close = getattr(iterator, 'close', None)
-        if close is not None:
-            with handle.lock:
-                close()
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 def trim_memory():
     gc.collect()
