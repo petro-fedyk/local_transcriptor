@@ -2,6 +2,27 @@
 
 Local Transcriptor records system audio and microphone input on Ubuntu with PipeWire, transcribes speech with faster-whisper, and creates post-meeting summaries with a local LLM through llama.cpp. Transcription and summarization run on your computer; audio and text do not leave it. The web interface binds to `127.0.0.1:8765` by default.
 
+## Quick start for colleagues
+
+On Ubuntu 24.04 with PipeWire:
+
+```bash
+sudo apt install python3-venv pulseaudio-utils curl
+git clone https://github.com/petro-fedyk/local_transcriptor.git
+cd local_transcriptor
+./install.sh        # Python env, systemd user service and models (over 10 GB of downloads)
+vts open            # opens http://127.0.0.1:8765
+```
+
+Before a meeting:
+
+1. Plug in the charger. On battery or in the power-saver profile the app only records audio; transcription and summaries wait until you enable processing or plug in.
+2. Press **Почати запис** (record with live transcription) or **Записати аудіо** (record only, no GPU/CPU load during the call).
+3. After the meeting, run **Якісна транскрипція** for a better transcript and **Зробити підсумок** for the summary. Both can run while you keep working; they slow themselves down when the machine is busy.
+4. To tune limits or devices, open **⚙ Налаштування сервера** (see [Server settings](#server-settings)).
+
+If something goes wrong, `vts doctor`, `vts logs` and `~/.local/share/voice-to-speech/logs/resources.log` are the first places to look.
+
 ## Features
 
 - Live transcription from system audio, microphone, or both, with source switching during a session.
@@ -10,6 +31,9 @@ Local Transcriptor records system audio and microphone input on Ubuntu with Pipe
 - A separate `/summary` page with recorded sessions, one-click summaries, inline results, and text file upload.
 - Cancellable, resumable file and summary jobs with progress shown in the web interface.
 - A live transcript viewer that follows only while you are at the bottom. Use **↓ Нові рядки (N)** (new lines) to catch up or **Розгорнути** (expand) for a larger view.
+- Record-only mode for calls where you want no transcription load.
+- Power policy: processing pauses on battery or power-saver.
+- A resource governor that keeps background work under a CPU/GPU ceiling, plus a server settings panel to tune it.
 - Local model storage and automatic CPU fallback when GPU memory is unavailable.
 
 ## Requirements
@@ -78,6 +102,7 @@ The server normally exits after 15 minutes without recording or jobs. Set the id
 | `vts resume SESSION_ID` | Resume an interrupted audio upload or meeting high-quality pass. |
 | `vts models` | Prepare Whisper models, the summary model, and llama-server. |
 | `vts run` | Run the server in the current terminal. |
+| `vts limits` | Apply the service limits from `systemd/limits.conf`. |
 | `vts install` | Re-run installation and update user integration. |
 | `vts uninstall` | Remove user integration while keeping data. |
 | `vts help` | Show CLI help. |
@@ -88,7 +113,7 @@ Summary jobs are resumed from the web interface; `vts resume` applies to audio t
 
 The summary page accepts a live or high-quality transcript, SRT subtitles, or plain text. Before summarizing, it removes overlapping microphone/system duplicates; it does not remove filler words. The local MamayLM 12B model then takes notes in chunks and reduces those notes into a Markdown meeting summary with topics, decisions, tasks, and open questions. Progress is visible, and completed chunk notes allow an interrupted summary to resume.
 
-Whisper and the LLM do not run on the GPU at the same time. A summary waits for active recording or Whisper jobs, unloads Whisper, and may fall back to partial GPU or CPU use based on available VRAM. If recording or transcription needs the GPU, the summary releases its llama-server process and waits before continuing.
+The 12B model does not fit into 4 GB of VRAM, so by default it runs in HYBRID mode: llama.cpp (`-fit`) puts as many layers as fit on the GPU and the rest on the CPU. Only one background job (high-quality transcription or summary) runs at a time. By default a summary waits while live transcription is running; enable **Запускати підсумок паралельно з live-транскрипцією** in the server settings to run both at once (this can contend for VRAM on a 4 GB GPU). Record-only sessions never block a summary.
 
 For a meeting, outputs are in `recordings/<session_id>/`: `summary.md` is the final result, `summary_source.txt` is the deduplicated input, and `summary.partial.json` holds resumable notes until success. An uploaded text file gets its own `recordings/summary_<timestamp>/` folder with `summary_input.*`. Set `VTS_LLAMA_SERVER` to use a different local llama-server executable or `VTS_LLM_MODEL` to use a different local GGUF file.
 
@@ -98,9 +123,35 @@ By default, files are stored under `~/.local/share/voice-to-speech`. Set `VTS_DA
 
 The server binds to `127.0.0.1` and checks HTTP Host and WebSocket Origin. The summary model server also binds to `127.0.0.1`. The application does not contact external services during normal recording, transcription, or summarization. Installation and `vts models` use the network to install dependencies and fetch model files. `VTS_PORT` changes the server port (default `8765`); re-run `vts install` after changing it or `VTS_DATA_DIR` for the systemd service.
 
+## Resource limits
+
+Live transcription always has priority. Background jobs share one slot and are governed instead of being blocked:
+
+- **Ceiling (default 80 %).** While total CPU or GPU load is above the ceiling, the background job's share drops by 20 % per sample; below the ceiling minus 10 points it recovers gradually. The CPU share is enforced through the service cgroup (`cpu.max`), the GPU share by pausing between GPU work units.
+- **Emergency stop (default 90 %).** If CPU, GPU or RAM stays at or above the threshold for two samples in a row, only the running background job is stopped. It shows the reason and a **Продовжити** (resume) button; completed work is kept.
+- **Memory.** The service may use swap. `systemd/limits.conf` sets `MemoryHigh=10G`, `MemoryMax=12G`, `MemorySwapMax=16G` and disables the systemd-oomd pressure kill. Adjust it for machines with less RAM and apply with `vts limits`.
+- **Diagnostics.** `~/.local/share/voice-to-speech/logs/resources.log` (rotated at 5 MB) records one line every ~2 s while a job runs: CPU, GPU, VRAM, RAM, swap, pressure and the current throttle, plus `EMERGENCY` and error lines. `kill -USR1 <server pid>` dumps all thread stacks to the server log.
+
+### Server settings
+
+**⚙ Налаштування сервера** in the page header opens a panel with:
+
+| Setting | Default | Applies |
+| --- | --- | --- |
+| CPU / GPU ceiling | 80 % | immediately |
+| CPU share for GPU / HYBRID / CPU jobs | 35 / 70 / 50 % | immediately |
+| Emergency CPU / GPU / RAM threshold (100 = off) | 90 % | immediately |
+| Consecutive samples before an emergency stop | 2 | immediately |
+| Summary device: auto / GPU / HYBRID / CPU | auto | next job |
+| High-quality transcription device: auto / GPU / CPU | auto | next job |
+| llama threads (0 = auto) | 0 | next job |
+| Run summary in parallel with live transcription | off | next job |
+
+Settings are stored in `settings.json` in the data directory. **Скинути до типових** (reset to defaults) restores them. The `VTS_CPU_CEILING_PCT`, `VTS_GPU_CEILING_PCT`, `VTS_CPU_SHARE_*_PCT` and `VTS_EMERGENCY_*` environment variables set the defaults.
+
 ## Meeting safety (screen sharing / suspend)
 
-While recording or processing, the app requests a logind sleep and lid inhibitor. It reserves GPU memory for the desktop and screen sharing via `VTS_VRAM_RESERVE_MB` (default `900`); when there is not enough VRAM, model work can fall back to CPU. The installed user service also has memory and OOM limits. Re-run `vts install` to apply updated unit settings.
+While recording or processing, the app requests a logind sleep and lid inhibitor. It reserves GPU memory for the desktop and screen sharing via `VTS_VRAM_RESERVE_MB` (default `900`); when there is not enough VRAM, model work can fall back to CPU. The installed user service also has memory and swap limits (see [Resource limits](#resource-limits)). Run `vts limits` to apply updated limits without reinstalling.
 
 Run `vts doctor` for a read-only checklist of the sleep inhibitor, GPU memory, service limits, GNOME auto-suspend setting, and NVIDIA suspend configuration. For long meetings, review GNOME auto-suspend settings; the inhibitor is held only while work is active.
 
